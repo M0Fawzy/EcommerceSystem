@@ -1,0 +1,35 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Acme.MyProject.Application.Contracts/Acme.MyProject.Application.Contracts.csproj" />
+    <Project Path="src/Acme.MyProject.Application/Acme.MyProject.Application.csproj" />
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    <Project Path="src/Acme.MyProject.DbMigrator/Acme.MyProject.DbMigrator.csproj" />
+    <Project Path="src/Acme.MyProject.Domain.Shared/Acme.MyProject.Domain.Shared.csproj" />
+    <Project Path="src/Acme.MyProject.Domain/Acme.MyProject.Domain.csproj" />
+    <Project Path="src/Acme.MyProject.EntityFrameworkCore/Acme.MyProject.EntityFrameworkCore.csproj" />
+    <Project Path="src/Acme.MyProject.HttpApi.Client/Acme.MyProject.HttpApi.Client.csproj" />
+    
+    
+    <Project Path="src/Acme.MyProject.HttpApi/Acme.MyProject.HttpApi.csproj" />
+    
+    
+    <Project Path="src/Acme.MyProject.Web/Acme.MyProject.Web.csproj" />
+  </Folder>
+  <Folder Name="/test/">
+    <Project Path="test/Acme.MyProject.Application.Tests/Acme.MyProject.Application.Tests.csproj" />
+    <Project Path="test/Acme.MyProject.Domain.Tests/Acme.MyProject.Domain.Tests.csproj" />
+    <Project Path="test/Acme.MyProject.EntityFrameworkCore.Tests/Acme.MyProject.EntityFrameworkCore.Tests.csproj" />
+    <Project Path="test/Acme.MyProject.HttpApi.Client.ConsoleTestApp/Acme.MyProject.HttpApi.Client.ConsoleTestApp.csproj" />
+    
+    <Project Path="test/Acme.MyProject.TestBase/Acme.MyProject.TestBase.csproj" />
+    <Project Path="test/Acme.MyProject.Web.Tests/Acme.MyProject.Web.Tests.csproj" />
+  </Folder>
+</Solution>

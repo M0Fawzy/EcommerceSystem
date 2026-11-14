@@ -1,0 +1,230 @@
+﻿@page
+@using Acme.MyProject
+@using Acme.MyProject.Entities
+@model Acme.MyProject.Web.Pages.OrderadminModel
+@{
+    ViewData["Title"] = "orders";
+}
+
+@if (Model.Error != null)
+{
+    <div class="alert alert-danger">@Model.Error</div>
+}
+
+<table class="table mt-3">
+    <thead>
+        <tr>
+            <th>
+                Date
+            </th>
+            <th>
+                Name
+            </th>
+            <th>
+                PhoneNumber
+            </th>
+            <th>
+                Address
+            </th>
+            <th>
+                MapLink
+            </th>
+            <th>
+                Payment
+            </th>
+
+            <th>
+                Product
+            </th>
+
+            <th>
+                Quantity
+            </th>
+            <th>
+                Price
+            </th>
+            <th>
+                Carrier
+            </th>
+            <th>
+                OrderStatus
+            </th>
+
+            
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var item in Model.OrderList)
+        {
+            <tr>
+                <td>
+                    @item.Date
+                </td>
+                <td>
+                    @item.Name
+                </td>
+                <td>
+                    @item.PhoneNumber
+                </td>
+                <td>
+                    @item.Address
+                </td>
+                <td>
+                    @item.MapLink
+                </td>
+                <td>
+                    @item.Payment
+                </td>
+
+                <td>
+                    @foreach (var k in item.ProductInfo ?? new List<OrderProductDto>())
+                    {
+                        @k.ProductName
+                        @if (k.OfferName != null)
+                        {
+                            <small class="text-muted">(@k.OfferName bundle)</small>
+                        }
+                        <br />
+                    }
+                </td>
+                <td>
+                    @foreach (var k in item.ProductInfo ?? new List<OrderProductDto>())
+                    {
+                        @k.Quantity
+                        <br />
+                    }
+                </td>
+                <td>
+                    @foreach (var k in item.ProductInfo ?? new List<OrderProductDto>())
+                    {
+                        @k.Price
+                        <br />
+                    }
+                </td>
+                <td>
+                    @item.CarrierName
+                </td>
+                <td>
+                    <span class="status-@item.OrderStatus.ToString().ToLower()">@item.OrderStatus</span>
+                    @if (item.OrderStatus == Order.Status.Pending)
+                    {
+                        <br />
+                        <button type="button" class="btn btn-brand" data-bs-toggle="modal" data-bs-target="#acceptModal"
+                                data-id="@item.Id" data-handler="Accept" onclick="setAccept(this)">
+                            Accept
+                        </button>
+                        <form method="post" asp-page-handler="Reject" asp-route-id="@item.Id">
+                            <input type="submit" value="Reject" class="btn btn-danger" />
+                        </form>
+
+                    }
+                </td>
+
+            </tr>
+
+        }
+
+    </tbody>
+
+</table>
+
+<h4 class="mt-4">Return requests</h4>
+@if (!Model.ReturnRequests.Any())
+{
+    <p class="text-muted">No return requests</p>
+}
+else
+{
+    <table class="table mt-3">
+        <thead><tr><th>Order</th><th>Customer</th><th>Items</th><th>Reason</th><th>Note</th><th>Date</th><th>Carrier</th><th>Status</th></tr></thead>
+        <tbody>
+            @foreach (var r in Model.ReturnRequests)
+            {
+                <tr>
+                    <td>#@r.OrderId</td>
+                    <td>@r.CustomerName</td>
+                    <td>@foreach (var line in r.Lines) {
+                        @line
+                        <br />
+                    }
+                </td>
+
+                    <td>
+                        @r.Reason
+                    </td>
+                    <td>@r.Note</td>
+
+                <td>@r.Date.ToString("g")</td>
+                    <td>@r.CarrierName</td>
+                <td>
+                    @r.Status
+                    @if (r.Status == Acme.MyProject.Entities.Enum.ReturnStatus.Pending)
+                    {
+                            <button type="button" class="btn btn-brand" data-bs-toggle="modal" data-bs-target="#acceptModal"
+                                    data-id="@r.Id" data-handler="AcceptReturn" onclick="setAccept(this)">
+                                Accept
+                            </button>
+                        <form method="post" asp-page-handler="RejectReturn" asp-route-id="@r.Id"><input type="submit" value="Reject" class="btn btn-danger" /></form>
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+
+}
+<div class="modal fade" id="acceptModal" tabindex="-1">
+    <div class="modal-dialog">
+        <form id="acceptForm" method="post" asp-page-handler="Accept" class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Choose shipping carrier</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" name="id" id="acceptId" />
+                <select name="carrierId" asp-items="Model.CarrierList" class="form-select" required>
+                    <option value="">-- Choose carrier --</option>
+                </select>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="submit" class="btn btn-success">Accept</button>
+            </div>
+        </form>
+    </div>
+</div>
+<style>
+
+   
+    .status-pending {
+        background-color: var(--c-accent);
+        color: #fff;
+        padding: 2px 10px;
+        border-radius: 12px;
+    }
+
+    .status-accepted {
+        background-color: var(--c-primary);
+        color: #fff;
+        padding: 2px 10px;
+        border-radius: 12px;
+    }
+
+    .status-rejected {
+        background-color: var(--c-danger);
+        color: #fff;
+        padding: 2px 10px;
+        border-radius: 12px;
+    }
+</style>
+
+@section Scripts {
+    <script>
+        function setAccept(btn) {
+            document.getElementById("acceptId").value = btn.dataset.id;
+            document.getElementById("acceptForm").action = '?handler=' + btn.dataset.handler;
+            document.querySelector("#acceptForm select").selectedIndex = 0;
+        }
+    </script>
+}

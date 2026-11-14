@@ -1,0 +1,147 @@
+﻿@page
+@using static Acme.MyProject.Entities.Enum
+@model Acme.MyProject.Web.Pages.QuestionModel
+@{
+    ViewData["Title"] = "Question";
+}
+
+    <table class="table mt-3">
+        <thead>
+            <tr>
+                <th>
+                    Question Text
+                </th>
+                <th>
+                    Name and answer
+                </th>
+                <th>
+
+           
+                    Product Name
+                </th>
+
+            </tr>
+        </thead>
+        <tbody id="questionRows">
+            @foreach (var item in Model.Questions)
+            {
+                <tr>
+                    <td>
+                        @Html.DisplayFor(model => item.QuestionText)
+                    </td>
+                    <td>
+                        @foreach (var t in item.Answers)
+                        {
+
+                            @if (item.Type == QuestionType.Text)
+                            {
+
+                                @t.UserName
+                                <span>
+                                    :
+                                </span>
+                                @t.AnswerText
+
+                    
+                            }
+                            else if (item.Type == QuestionType.MCQ)
+                            {
+
+                                @t.UserName
+                                <span>
+                                    :
+                                </span>
+                                @t.QuestionOptionText
+
+                            }
+                            else if (item.Type == QuestionType.Rating)
+                            {
+
+                                @t.UserName
+                                <span>
+                                    :
+                                </span>
+                                @t.RatingValue
+
+                            }
+                            <br />
+                        }
+                    </td>
+                    <td>
+                        @Html.DisplayFor(model => item.ProductName)
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    <button type="button" style="border-radius:20px;" class="btn btn-brand" data-bs-toggle="modal" data-bs-target="#exampleModal">AddQuestion</button>
+    <form method="post" asp-page-handler="AddQuestion">
+        <div id="exampleModal" class="modal fade" tabindex="-1" aria-labelledby="exampleModalLabel" aria-hidden="true">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h1 class="modal-title fs-5" id="exampleModalLabel">Adding Question</h1>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="form-group">
+                            <label class="control-label">Question Text:</label>
+                            <input required type="text" name="input.QuestionText" class="form-control" />
+                        </div>
+
+                        <div class="form-group">
+                            <label class="control-label">Question Type:</label>
+                        <select id="TypeSelect" name="input.Type" asp-items="Html.GetEnumSelectList<QuestionType>()" class="form-select">
+                                <option value="">--Please Select Type--</option>
+
+                            </select>
+                        </div>
+                        <div class="form-group" id="option" style="display:none;">
+                            <div id="newoptions">
+                                <label class="control-label">Option :</label>
+                            <input type="text" name="input.Options" class="form-control" />
+
+                                <button onclick="appendOption()" type="button"><i class="bi bi-plus-circle"></i> </button>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="control-label">Product:</label>
+                        <select name="input.ProductId" asp-items="Model.ProductList" class="form-select">
+                                <option value="">--Please Select Type--</option>
+
+                            </select>
+
+                        </div>
+
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                        <button type="submit" class="btn btn-success btn-brand">Save changes</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </form>
+
+  @section Scripts {
+    <script>
+        var m = $("#option");
+        var t = document.getElementById("TypeSelect");
+
+        t.addEventListener("change", function () {
+            if (this.value == "1") {
+                m.show();
+            } else {
+                m.hide();
+            }
+        });
+
+        function appendOption() {
+            const op = `<div class="form-group">
+                            <input type="text" name="input.Options" class="form-control" />
+                            <br />
+                        </div>`;
+            document.getElementById("newoptions").insertAdjacentHTML("beforeend", op);
+        }
+        </script>
+        }

@@ -1,0 +1,45 @@
+﻿@page "{id:guid}"
+@using System.Collections.Generic
+@using Acme.MyProject
+@model Acme.MyProject.Web.Pages.LogsDetailsModel
+@{
+    ViewData["Title"] = "Log details";
+}
+
+<a asp-page="/Logs" class="btn btn-brand-outline">Back</a>
+
+<table class="table mt-3">
+    <tr><th>User</th><td>@(Model.Log.Username ?? "-")</td></tr>
+    <tr><th>Time</th><td>@Model.Log.ExecutionTime</td></tr>
+    <tr><th>Duration</th><td>@Model.Log.ExecutionDuration ms</td></tr>
+    <tr><th>Method</th><td>@(Model.Log.HttpMethod ?? "-")</td></tr>
+    <tr><th>URL</th><td>@(Model.Log.Url ?? "-")</td></tr>
+    <tr><th>Status</th><td>@(Model.Log.HttpStatusCode?.ToString() ?? "-")</td></tr>
+    <tr><th>IP</th><td>@(Model.Log.ClientIpAddress ?? "-")</td></tr>
+    <tr><th>Browser</th><td>@(Model.Log.BrowserInfo ?? "-")</td></tr>
+</table>
+
+<h4>Actions</h4>
+<table class="table">
+    <thead>
+        <tr>
+            <th>Service</th>
+            <th>Method</th>
+            <th>Time</th>
+            <th>Duration</th>
+            <th>Parameters</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var a in Model.Log.Actions ?? new List<LogsActionDto>())
+        {
+            <tr>
+                <td>@(a.ServiceName ?? "-")</td>
+                <td>@(a.MethodName ?? "-")</td>
+                <td>@a.ExecutionTime</td>
+                <td>@a.ExecutionDuration ms</td>
+                <td><pre style="white-space: pre-wrap; margin: 0;">@(a.Parameters ?? "-")</pre></td>
+            </tr>
+        }
+    </tbody>
+</table>

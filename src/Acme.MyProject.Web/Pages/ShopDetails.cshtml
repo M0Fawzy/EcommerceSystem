@@ -1,0 +1,402 @@
+﻿@page
+@model Acme.MyProject.Web.Pages.ShopDetailsModel
+@using Microsoft.AspNetCore.Mvc.Localization
+@using Acme.MyProject.Localization
+@inject IHtmlLocalizer<MyProjectResource> L
+@{
+    ViewData["Title"] = Model.Product.Name;
+}
+
+<a asp-page="/Shop" class="btn btn-brand-outline mb-3">&larr; @L["Details:Back"]</a>
+<div id="cartAlertPlaceholder"></div>
+
+<div class="row">
+    <div class="col-md-5">
+    @{
+        var slides = new List<string>();
+        if (Model.Product.HasPicture)
+        {
+            slides.Add("/ProductImage?id=" + Model.Product.Id);
+        }
+        foreach (var imageId in Model.Product.ImageIds)
+        {
+            slides.Add("/ProductGalleryImage?id=" + imageId);
+        }
+    }
+
+    @if (slides.Count == 0)
+    {
+        <div class="text-muted text-center py-5">No image</div>
+    }
+    else
+    {
+        <div id="productCarousel" class="carousel slide product-gallery" data-bs-ride="false">
+            @if (slides.Count > 1)
+            {
+                <div class="carousel-indicators">
+                    @for (int s = 0; s < slides.Count; s++)
+                    {
+                        <button type="button" data-bs-target="#productCarousel" data-bs-slide-to="@s"
+                                class="@(s == 0 ? "active" : "")" aria-label="Slide @(s + 1)"></button>
+                    }
+                </div>
+            }
+            <div class="carousel-inner">
+                @for (int s = 0; s < slides.Count; s++)
+                {
+                    <div class="carousel-item @(s == 0 ? "active" : "")">
+                        <div class="gallery-frame">
+                            <img src="@slides[s]" alt="@Model.Product.Name" />
+                        </div>
+                    </div>
+                }
+            </div>
+            @if (slides.Count > 1)
+            {
+                <button class="carousel-control-prev" type="button" data-bs-target="#productCarousel" data-bs-slide="prev">
+                    <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+                    <span class="visually-hidden">Previous</span>
+                </button>
+                <button class="carousel-control-next" type="button" data-bs-target="#productCarousel" data-bs-slide="next">
+                    <span class="carousel-control-next-icon" aria-hidden="true"></span>
+                    <span class="visually-hidden">Next</span>
+                </button>
+            }
+        </div>
+    }
+</div>
+    <div class="col-md-7">
+        <h2>@Model.Product.Name</h2>
+        @if (!string.IsNullOrEmpty(Model.Product.BrandName))
+        {
+            <p class="text-muted">@L["Details:Brand", Model.Product.BrandName]</p>
+        }
+        <p>
+            @if (Model.Product.RatingCount > 0)
+            {
+                <span>&#9733; @L["Details:Rating", Model.Product.AverageRating, Model.Product.RatingCount]</span>
+            }
+            else
+            {
+                <span class="text-muted">@L["Details:NoRatings"]</span>
+            }
+        </p>
+        @if (Model.Product.RatingQuestionId != null)
+{
+    <div id="starRating" class="star-rating @(Model.Product.MyRating != null ? "locked" : "")"
+         data-question-id="@Model.Product.RatingQuestionId"
+         data-my-rating="@(Model.Product.MyRating ?? 0)">
+        @for (int s = 1; s <= 5; s++)
+        {
+            <i class="bi bi-star" data-value="@s"></i>
+        }
+    </div>
+}
+        <h4>@Model.Product.Price.ToString("0.00") @L["Shop:Currency"]</h4>
+        <p>@Model.Product.Description</p>
+        <p>@string.Join(", ", Model.Product.CategoryNames)</p>
+
+        @if (Model.Product.CurrentStock > 0)
+        {
+            <p class="text-success">@L["Details:InStock", Model.Product.CurrentStock]</p>
+        }
+        else
+        {
+            <p class="text-danger">@L["Details:OutOfStock"]</p>
+        }
+
+        <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
+            <button id="addBtn" type="button" style="border-radius:20px"
+                    class="btn btn-brand @(Model.CartQuantity > 0 || Model.Product.CurrentStock <= 0 ? "d-none" : "")"
+                    onclick="AddCart()" >
+                <i class="bi bi-bag"></i> @L["Details:AddToCart"]
+            </button>
+
+            <div id="stepper" class="btn-group @(Model.CartQuantity > 0 ? "" : "d-none")" data-stock="@Model.Product.CurrentStock">
+                <button type="button" class="btn btn-outline-secondary" onclick="changeQty(-1)">&minus;</button>
+                <span id="qty" class="btn btn-light disabled">@Model.CartQuantity</span>
+                <button type="button" class="btn btn-outline-secondary" onclick="changeQty(1)">+</button>
+            </div>
+
+            <a class="btn btn-brand-outline" asp-page="/Answer" asp-route-id="@Model.Product.Id">@L["Shop:Rate"]</a>
+        </div>
+    </div>
+</div>
+<hr />
+<h4>Feedback</h4>
+
+<div class="mb-4">
+    <textarea id="feedbackText" class="form-control" rows="3"
+              maxlength="@Acme.MyProject.ProductFeedbackConsts.MaxTextLength"
+              placeholder="Write your feedback"></textarea>
+    <button id="feedbackBtn" type="button" class="btn btn-brand mt-2" style="border-radius:20px"
+            onclick="submitFeedback()">
+        Submit
+    </button>
+</div>
+
+@if (!Model.Product.Feedbacks.Any())
+{
+    <p class="text-muted">No feedbacks</p>
+}
+else
+{
+    foreach (var f in Model.Product.Feedbacks)
+    {
+        <div class="mb-3">
+            <strong>@f.UserName</strong>
+            <small class="text-muted ms-2">@f.Date.ToString("g")</small>
+            <div style="white-space:pre-wrap">@f.Text</div>
+        </div>
+    }
+}
+@* <hr />
+<h4>@L["Details:QA"]</h4>
+@if (!Model.Product.Questions.Any())
+{
+    <p class="text-muted">@L["Details:NoQuestions"]</p>
+}
+@foreach (var q in Model.Product.Questions)
+{
+    <div class="mb-3">
+        <strong>@q.QuestionText</strong>
+        @if (q.Answers.Any())
+        {
+            <ul>
+                @foreach (var a in q.Answers)
+                {
+                    <li>@a</li>
+                }
+            </ul>
+        }
+        else
+        {
+            <div class="text-muted">@L["Details:NoAnswers"]</div>
+        }
+    </div>
+} *@
+
+<form method="post" asp-page-handler="AddCart" onsubmit="return false;">
+    <div id="addModal" class="modal fade" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h1 class="modal-title fs-5">@L["Details:AddToCart"]</h1>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <input id="productId" type="hidden" value="@Model.Product.Id" />
+                    <label class="control-label">@L["Shop:Quantity"]</label>
+                    <input id="quantity" type="number" min="1" value="1" class="form-control" />
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">@L["Shop:Close"]</button>
+                    <button type="button" onclick="AddCart()" class="btn btn-success btn-brand">@L["Shop:SaveChanges"]</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</form>
+<style>
+    .product-gallery .gallery-frame {
+    height: 400px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #fff;
+}
+
+.product-gallery .gallery-frame img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+}
+
+.product-gallery .carousel-control-prev,
+.product-gallery .carousel-control-next {
+    width: 40px;
+    opacity: 1;
+}
+
+.product-gallery .carousel-control-prev-icon,
+.product-gallery .carousel-control-next-icon {
+    background-color: rgba(0, 0, 0, 0.55);
+    border-radius: 50%;
+    background-size: 55%;
+    background-repeat: no-repeat;
+    background-position: center;
+    width: 32px;
+    height: 32px;
+}
+
+.product-gallery .carousel-control-prev-icon {
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23fff'%3e%3cpath d='M11.354 1.646a.5.5 0 0 1 0 .708L5.707 8l5.647 5.646a.5.5 0 0 1-.708.708l-6-6a.5.5 0 0 1 0-.708l6-6a.5.5 0 0 1 .708 0z'/%3e%3c/svg%3e");
+}
+
+.product-gallery .carousel-control-next-icon {
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23fff'%3e%3cpath d='M4.646 1.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1 0 .708l-6 6a.5.5 0 0 1-.708-.708L10.293 8 4.646 2.354a.5.5 0 0 1 0-.708z'/%3e%3c/svg%3e");
+}
+
+.product-gallery .carousel-indicators button {
+    background-color: #333;
+}
+
+.star-rating { font-size: 1.6rem; color: #f5b301; display: inline-flex; gap: 4px; cursor: pointer; }
+.star-rating.locked { cursor: default; pointer-events: none; }
+.star-rating.busy { opacity: .6; pointer-events: none; }
+</style>
+@section Scripts {
+    <script>
+        var productId = @Model.Product.Id;
+        var txtSomethingWrong = @Json.Serialize(L["Shop:SomethingWentWrong"].Value);
+
+        function getFormToken() {
+            return $("#addModal").closest("form").find('input[name="__RequestVerificationToken"]').val();
+        }
+
+        function showCartError(jqXHR) {
+            var message = txtSomethingWrong + " (" + jqXHR.status + ").";
+            if (jqXHR.responseJSON && jqXHR.responseJSON.message) {
+                message = jqXHR.responseJSON.message;
+            }
+            var box = document.getElementById("cartAlertPlaceholder");
+            box.innerHTML = '<div class="alert alert-danger alert-dismissible fade show" role="alert"></div>';
+            var alertDiv = box.firstChild;
+            alertDiv.textContent = message;
+            alertDiv.insertAdjacentHTML("beforeend", '<button type="button" class="btn-close" data-bs-dismiss="alert"></button>');
+            setTimeout(function () { box.innerHTML = ""; }, 3000);
+        }
+
+        function refreshPlus() {
+            var stock = parseInt($("#stepper").data("stock"));
+            var current = parseInt(document.getElementById("qty").innerText);
+            $("#stepper").find("button").last().prop("disabled", current >= stock);
+        }
+
+        function setBusy(busy) {
+            $("#stepper").find("button").prop("disabled", busy);
+            if (!busy) refreshPlus();
+        }
+
+        function showStepper(quantity) {
+            if (quantity <= 0) {
+                document.getElementById("stepper").classList.add("d-none");
+                if (parseInt($("#stepper").data("stock")) > 0) {
+                    document.getElementById("addBtn").classList.remove("d-none");
+                }
+            } else {
+                document.getElementById("qty").innerText = quantity;
+                document.getElementById("stepper").classList.remove("d-none");
+                document.getElementById("addBtn").classList.add("d-none");
+            }
+        }
+
+        function changeQty(delta) {
+            if ($("#stepper").find("button").first().prop("disabled")) return;
+            var newQty = parseInt(document.getElementById("qty").innerText) + delta;
+            setBusy(true);
+            $.ajax({
+                url: '?handler=SetCartQuantity',
+                type: 'Post',
+                dataType: 'json',
+                data: { __RequestVerificationToken: getFormToken(), id: productId, quantity: newQty },
+                success: function (recData) {
+                    document.getElementById("lblCartCount").innerHTML = recData.count;
+                    showStepper(newQty);
+                },
+                error: function (jqXHR) { showCartError(jqXHR); },
+                complete: function () { setBusy(false); }
+            });
+        }
+
+        function AddCart() {
+            var modalEl = document.getElementById("addModal");
+            var btn = $(modalEl).find(".btn-brand");
+            if (btn.prop("disabled")) return;
+            btn.prop("disabled", true);
+            var quantity = $("#quantity").val();
+            $.ajax({
+                url: '?handler=AddCart',
+                type: 'Post',
+                dataType: 'json',
+                data: { __RequestVerificationToken: getFormToken(), id: productId, quantity: quantity },
+                success: function (recData) {
+                    document.getElementById("lblCartCount").innerHTML = recData.count;
+                    // bootstrap.Modal.getInstance(modalEl).hide();
+                    showStepper(parseInt(quantity));
+                    refreshPlus();
+                },
+                error: function (jqXHR) {
+                    bootstrap.Modal.getInstance(modalEl).hide();
+                    showCartError(jqXHR);
+                },
+                complete: function () { btn.prop("disabled", false); }
+            });
+        }
+
+        $(function () { refreshPlus(); });
+
+
+        var stars = document.getElementById("starRating");
+        var savedRating = stars ? (parseInt(stars.dataset.myRating) || 0) : 0;
+
+        function paintStars(n) {
+            stars.querySelectorAll("i").forEach(function (el, i) {
+                var filled = i < n;
+                el.classList.toggle("bi-star-fill", filled);
+                el.classList.toggle("bi-star", !filled);
+            });
+        }
+
+        function submitRating(value) {
+            if (stars.classList.contains("busy")) return;
+            stars.classList.add("busy");
+            $.ajax({
+                url: '?handler=Rate',
+                type: 'Post',
+                dataType: 'json',
+                data: { __RequestVerificationToken: getFormToken(), questionId: stars.dataset.questionId, rating: value },
+                success: function () { location.reload(); },
+                error: function (jqXHR) {
+                    paintStars(savedRating);
+                    stars.classList.remove("busy");
+                    showCartError(jqXHR);
+                }
+            });
+        }
+
+        if (stars) {
+            paintStars(savedRating);
+            if (!stars.classList.contains("locked")) {
+                stars.querySelectorAll("i").forEach(function (el) {
+                    el.addEventListener("mouseover", function () { paintStars(parseInt(el.dataset.value)); });
+                    el.addEventListener("click", function () { paintStars(parseInt(el.dataset.value)); submitRating(parseInt(el.dataset.value)); });
+                });
+                stars.addEventListener("mouseleave", function () { paintStars(savedRating); });
+            }
+        }
+
+
+
+        function submitFeedback() {
+            var btn = $("#feedbackBtn");
+            if (btn.prop("disabled")) return;
+            var text = $("#feedbackText").val().trim();
+            if (!text) {
+                showCartError({ status: 0, responseJSON: { message: "Please write something first." } });
+                return;
+            }
+            btn.prop("disabled", true);
+            $.ajax({
+                url: '?handler=AddFeedback',
+                type: 'Post',
+                dataType: 'json',
+                data: { __RequestVerificationToken: getFormToken(), id: productId, text: text },
+                success: function () { location.reload(); },
+                error: function (jqXHR) { showCartError(jqXHR); },
+                complete: function () { btn.prop("disabled", false); }
+            });
+        }
+
+    </script>
+}

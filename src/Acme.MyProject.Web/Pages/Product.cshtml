@@ -1,0 +1,426 @@
+﻿@page
+@using static Acme.MyProject.ProductImageConsts
+@model Acme.MyProject.Web.Pages.Products.ProductModel
+@{
+    ViewData["Title"] = "Products";
+}
+
+<h1></h1>
+
+@Html.AntiForgeryToken()
+
+<button type="button" style="border-radius:20px" class="btn btn-brand-outline" data-bs-toggle="modal" data-bs-target="#createModal">
+    <i class="bi bi-plus"></i> Add Product
+</button>
+
+<div class="row mt-3">
+    <div class="col-md-8">
+        <form method="get">
+            <div class="input-group shop-search">
+                <select name="filterString" asp-items="Model.CategoryList" class="form-select"
+                        style="flex:0 0 auto;width:auto" aria-label="Category">
+                    <option value="">All</option>
+                </select>
+                <input name="searchString" value="@Request.Query["searchString"]"
+                       class="form-control" type="search" placeholder="Search" />
+                <button class="btn btn-accent" type="submit" aria-label="Search">
+                    <i class="bi bi-search"></i>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div id="alertPlaceholder" class="mt-3"></div>
+
+<table class="table mt-3">
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Description</th>
+            <th>Price</th>
+            <th>Picture</th>
+            <th>Categories</th>
+            <th>Offers</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody id="bodytable">
+        @foreach (var item in Model.Products.Items)
+        {
+            <tr>
+                <td>@item.Name</td>
+                <td>@item.Description</td>
+                <td>@item.Price</td>
+                <td>
+                    @if (item.Picture != null && item.Picture.Length > 0)
+                    {
+                        <img src="/ProductImage?id=@item.Id" class="img-thumbnail" style="width:50px;height:50px;object-fit:cover;" />
+                    }
+                    else
+                    {
+                        <span class="text-muted">No icon</span>
+                    }
+                </td>
+                <td>@string.Join(", ", item.CategoryNames ?? new List<string>())</td>
+                <td>@string.Join(", ", item.OfferNames ?? new List<string>())</td>
+                <td>
+                    <button type="button" class="btn btn-brand btn-sm" style="border-radius:20px"
+                            data-bs-toggle="modal" data-bs-target="#editModal"
+                            data-id="@item.Id" data-name="@item.Name" data-description="@item.Description"
+                            data-price="@item.Price" 
+                            data-categoryids="@(item.CategoryIds != null ? string.Join(",", item.CategoryIds) : "")"
+                            data-offerids="@(item.OfferIds != null ? string.Join(",", item.OfferIds) : "")"
+                            data-imageids="@string.Join(",", item.ImageIds ?? new List<int>())"
+                            onclick="populateEditModal(this)">
+                        <i class="bi bi-pencil"></i> Edit
+                    </button>
+                    <button type="button" class="btn btn-danger btn-sm" style="border-radius:20px"
+                            data-bs-toggle="modal" data-bs-target="#deleteModal"
+                            data-id="@item.Id" data-name="@item.Name"
+                            onclick="populateDeleteModal(this)">
+                        <i class="bi bi-trash"></i> Delete
+                    </button>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+<div id="hnflex">
+    @for (int i = 1; i <= Model.TotalPages; i++)
+    {
+        if (i == Model.CurrentPage)
+        {
+            <a asp-page="./Products/Product" class="active-bayen" asp-route-pagenumber="@i">@i</a>
+        }
+        else
+        {
+            <a asp-page="./Products/Product" asp-route-pagenumber="@i">@i</a>
+        }
+    }
+</div>
+<!-- Create Modal -->
+<div class="modal fade" id="createModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="createForm" enctype="multipart/form-data">
+                <div class="modal-header">
+                    <h5 class="modal-title">Create Product</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label>Name</label>
+                        <input name="input.Name" class="form-control" required />
+                    </div>
+                    <div class="form-group">
+                        <label>Description</label>
+                        <input name="input.Description" class="form-control" />
+                    </div>
+                    <div class="form-group">
+                        <label>Price</label>
+                        <input name="input.Price" type="number" class="form-control" />
+                    </div>
+                    <div class="form-group">
+                        <label>Quantity</label>
+                        <input name="input.Quantity" type="number" class="form-control" />
+                    </div>
+                    <div class="form-group">
+                        <label>Upload Image</label>
+                        <input type="file" name="iconFile" class="form-control" />
+                    </div>
+                    <div class="form-group">
+                        <label>Category</label>
+                        <select multiple name="input.CategoryIds" asp-items="Model.CategoryList" class="form-select"></select>
+                    </div>
+                    <div class="form-group">
+                        <label>Offer</label>
+                        <select multiple name="input.OfferIds" asp-items="Model.OfferList" class="form-select"></select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="submit" class="btn btn-success">Create</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Modal -->
+<div class="modal fade" id="editModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="editForm" enctype="multipart/form-data">
+                <div class="modal-header">
+                    <h5 class="modal-title">Edit Product</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="editId" />
+                    <div class="form-group">
+                        <label>Name</label>
+                        <input id="editName" name="input.Name" class="form-control" required />
+                    </div>
+                    <div class="form-group">
+                        <label>Description</label>
+                        <input id="editDescription" name="input.Description" class="form-control" />
+                    </div>
+                    <div class="form-group">
+                        <label>Price</label>
+                        <input id="editPrice" name="input.Price" type="number" class="form-control" />
+                    </div>
+                   
+                    <div class="form-group">
+    <label>Extra pictures (up to @Acme.MyProject.ProductImageConsts.MaxImagesPerProduct, 2 MB each)</label>
+    <div id="editImages" class="d-flex flex-wrap gap-2 mb-2"></div>
+    <input id="editGalleryFiles" type="file" name="galleryFiles" multiple accept="image/*" class="form-control" />
+</div>
+                    <div class="form-group">
+                        <label>Category</label>
+                        <select id="editCategoryIds" multiple name="input.CategoryIds" asp-items="Model.CategoryList" class="form-select"></select>
+                    </div>
+                    <div class="form-group">
+                        <label>Offer</label>
+                        <select id="editOfferIds" multiple name="input.OfferIds" asp-items="Model.OfferList" class="form-select"></select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="submit" class="btn btn-success">Save changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Modal -->
+<div class="modal fade" id="deleteModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Delete Product</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                Are you sure you want to delete <strong id="deleteName"></strong>?
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger" onclick="submitDelete()">Delete</button>
+            </div>
+        </div>
+    </div>
+</div>
+<style>
+    #hnflex {
+        display: flex;
+    }
+
+        #hnflex a {
+            padding: 8px 14px;
+            background: var(--c-primary);
+            color: #d4eaea;
+            text-decoration: none;
+        }
+
+            #hnflex a.active-bayen {
+                background: var(--c-primary-dark);
+            }
+</style>
+@section Scripts {
+    <script>
+        var maxImages = @Acme.MyProject.ProductImageConsts.MaxImagesPerProduct;
+var maxImageBytes = @Acme.MyProject.ProductImageConsts.MaxImageBytes;
+var currentEditButton = null;
+
+async function readError(res) {
+    try {
+        var err = await res.json();
+        return (err.error && err.error.message) || err.message || "Something went wrong.";
+    } catch (e) {
+        return "Something went wrong.";
+    }
+}
+
+function renderEditImages(ids) {
+    var box = document.getElementById("editImages");
+    box.innerHTML = "";
+    ids.forEach(function (imageId) {
+        var wrap = document.createElement("div");
+        wrap.className = "position-relative";
+        wrap.setAttribute("data-image-id", imageId);
+        wrap.innerHTML =
+            '<img src="/ProductGalleryImage?id=' + imageId + '" class="img-thumbnail" style="width:70px;height:70px;object-fit:cover;" />' +
+            '<button type="button" class="btn btn-danger btn-sm position-absolute top-0 end-0 p-0" ' +
+            'style="width:20px;height:20px;line-height:1;" onclick="removeImage(' + imageId + ')">&times;</button>';
+        box.appendChild(wrap);
+    });
+}
+
+function removeImage(imageId) {
+    fetch('?handler=DeleteImage&id=' + imageId, {
+        method: 'POST',
+        headers: { 'RequestVerificationToken': getToken() }
+    }).then(async res => {
+        if (!res.ok) {
+            showAlert(await readError(res));
+            return;
+        }
+        var el = document.querySelector('#editImages [data-image-id="' + imageId + '"]');
+        if (el) el.remove();
+        // keep the Edit button's data in sync, so reopening the modal doesn't show the deleted picture
+        if (currentEditButton) {
+            var left = Array.from(document.querySelectorAll("#editImages [data-image-id]"))
+                .map(function (x) { return x.getAttribute("data-image-id"); });
+            currentEditButton.dataset.imageids = left.join(",");
+        }
+    });
+}``
+        function showAlert(message) {
+            document.getElementById("alertPlaceholder").innerHTML =
+                `<div class="alert alert-danger alert-dismissible fade show" role="alert">
+                    ${message}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>`;
+        }
+
+        function getToken() {
+            return document.querySelector('input[name="__RequestVerificationToken"]').value;
+        }
+
+        document.getElementById("createForm").addEventListener("submit", function (e) {
+            e.preventDefault();
+            var formData = new FormData(this);
+            fetch('?handler=Create', {
+                method: 'POST',
+                headers: { 'RequestVerificationToken': getToken() },
+                body: formData
+            }).then(async res => {
+                if (res.ok) {
+                    location.reload();
+                } else {
+                    var err = await res.json();
+                    showAlert(err.message || "Something went wrong.");
+                }
+            });
+        });
+
+        function populateEditModal(btn) {
+            document.getElementById("editId").value = btn.dataset.id;
+            document.getElementById("editName").value = btn.dataset.name;
+            document.getElementById("editDescription").value = btn.dataset.description;
+            document.getElementById("editPrice").value = btn.dataset.price;
+
+            var selectedIds = (btn.dataset.categoryids || "").split(",").filter(Boolean);
+            var select = document.getElementById("editCategoryIds");
+            Array.from(select.options).forEach(function (option) {
+                option.selected = selectedIds.includes(option.value);
+            });
+
+                var selectedofferIds = (btn.dataset.offerids || "").split(",").filter(Boolean);
+            var selectoffer = document.getElementById("editOfferIds");
+            Array.from(selectoffer.options).forEach(function (option) {
+                option.selected = selectedofferIds.includes(option.value);
+            });
+
+            currentEditButton = btn;
+renderEditImages((btn.dataset.imageids || "").split(",").filter(Boolean).map(Number));
+document.getElementById("editGalleryFiles").value = "";
+        
+        }
+        document.getElementById("editForm").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    var files = document.getElementById("editGalleryFiles").files;
+    var current = document.querySelectorAll("#editImages [data-image-id]").length;
+
+    if (current + files.length > maxImages) {
+        showAlert("A product can have at most " + maxImages + " extra pictures (it has " + current + ").");
+        return;
+    }
+    for (var i = 0; i < files.length; i++) {
+        if (files[i].size > maxImageBytes) {
+            showAlert(files[i].name + " is larger than " + (maxImageBytes / (1024 * 1024)) + " MB.");
+            return;
+        }
+    }
+
+    var id = document.getElementById("editId").value;
+    var res = await fetch('?handler=Edit&id=' + id, {
+        method: 'POST',
+        headers: { 'RequestVerificationToken': getToken() },
+        body: new FormData(this)
+    });
+    if (res.ok) {
+        location.reload();
+    } else {
+        showAlert(await readError(res));
+    }
+});
+
+        var deleteId = null;
+        function populateDeleteModal(btn) {
+            deleteId = btn.dataset.id;
+            document.getElementById("deleteName").innerText = btn.dataset.name;
+        }
+
+        function submitDelete() {
+            fetch('?handler=Delete&id=' + deleteId, {
+                method: 'POST',
+                headers: { 'RequestVerificationToken': getToken() }
+            }).then(res => {
+                if (res.ok) {
+                    location.reload();
+                } else {
+                    showAlert("Could not delete product.");
+                }
+            });
+        }
+
+        $(document).on("click", "#hnflex a", function (event) {
+            event.preventDefault();
+            var href = $(this).attr("href");
+            var urlParams = new URLSearchParams(href.split('?')[1]);
+            var page = urlParams.get('pagenumber') || 1;
+            loadProducts(page);
+        });
+
+        function loadProducts(pagenumber) {
+            fetch(window.location.pathname + '?pagenumber=' + pagenumber + '&pagesize=3', {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            })
+            .then(res => res.json())
+            .then(data => {
+                var rows = "";
+                data.items.forEach(function (item) {
+                    var pictureCell = item.hasPicture
+                        ? "<img src='/ProductImage?id=" + item.id + "' class='img-thumbnail' style='width:50px;height:50px;object-fit:cover;' />"
+                        : "<span class='text-muted'>No icon</span>";
+                    rows += "<tr><td>" + item.name + "</td><td>" + item.description + "</td><td>" + item.price + "</td>" +
+    "<td>" + pictureCell + "</td>" +
+    "<td>" + item.categoryNames.join(", ") + "</td>" +
+    "<td>" + item.offerNames.join(", ") + "</td>" +
+    "<td>" +
+    "<button type='button' class='btn btn-brand btn-sm' style='border-radius:20px' data-bs-toggle='modal' data-bs-target='#editModal' " +
+    "data-id='" + item.id + "' data-name='" + item.name + "' data-description='" + item.description + "' " +
+    "data-price='" + item.price + "' " +
+    "data-categoryids='" + item.categoryIds.join(",") + "' " +
+    "data-offerids='" + item.offerIds.join(",") + "' " +
+    "data-imageids='" + item.imageIds.join(",") + "' " +
+    "onclick='populateEditModal(this)'><i class=\"bi bi-pencil\"></i> Edit</button> " +
+    "<button type='button' class='btn btn-danger btn-sm' style='border-radius:20px' data-bs-toggle='modal' data-bs-target='#deleteModal' " +
+    "data-id='" + item.id + "' data-name='" + item.name + "' onclick='populateDeleteModal(this)'><i class=\"bi bi-trash\"></i> Delete</button>" +
+    "</td></tr>";
+                });
+                document.getElementById("bodytable").innerHTML = rows;
+
+                var pagination = "";
+                for (var i = 1; i <= data.totalPages; i++) {
+                    var activeClass = (i === data.pageNumber) ? ' class="active-bayen"' : '';
+                    pagination += '<a href="' + window.location.pathname + '?pagenumber=' + i + '"' + activeClass + '>' + i + '</a>';
+                }
+                document.getElementById("hnflex").innerHTML = pagination;
+            });
+        }
+    </script>
+}

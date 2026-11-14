@@ -1,0 +1,224 @@
+﻿@page
+@model Acme.MyProject.Web.Pages.OfferModel
+@{
+    ViewData["Title"] = "Offers";
+}
+
+@Html.AntiForgeryToken()
+
+<button type="button" style="border-radius:20px" class="btn btn-brand-outline" data-bs-toggle="modal" data-bs-target="#createModal">
+    <i class="bi bi-plus"></i> Add Offer
+</button>
+
+<div id="alertPlaceholder" class="mt-3"></div>
+
+<table class="table mt-3">
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Description</th>
+            <th>Price</th>
+            <th>Picture</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var item in Model.Offers)
+        {
+            <tr>
+                <td>@item.Name</td>
+                <td>@item.Description</td>
+                <td>@item.Price</td>
+                <td>
+                    @if (item.Picture != null && item.Picture.Length > 0)
+                    {
+                        <img src="/OfferImage?id=@item.Id" class="img-thumbnail" style="width:50px;height:50px;object-fit:cover;" />
+                    }
+                    else
+                    {
+                        <span class="text-muted">No icon</span>
+                    }
+                </td>
+                <td>
+                    <button type="button" class="btn btn-brand btn-sm" style="border-radius:20px"
+                            data-bs-toggle="modal" data-bs-target="#editModal"
+                            data-id="@item.Id" data-name="@item.Name"
+                            data-price="@item.Price" data-description="@item.Description"
+                            onclick="populateEditModal(this)">
+                        <i class="bi bi-pencil"></i> Edit
+                    </button>
+                    <button type="button" class="btn btn-danger btn-sm" style="border-radius:20px"
+                            data-bs-toggle="modal" data-bs-target="#deleteModal"
+                            data-id="@item.Id" data-name="@item.Name"
+                            onclick="populateDeleteModal(this)">
+                        <i class="bi bi-trash"></i> Delete
+                    </button>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+<!-- Create Modal -->
+<div class="modal fade" id="createModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="createForm" enctype="multipart/form-data">
+                <div class="modal-header">
+                    <h5 class="modal-title">Create Offer</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label>Name</label>
+                        <input name="input.Name" class="form-control" required />
+                    </div>
+                    <div class="form-group">
+                        <label>Description</label>
+                        <input name="input.Description" class="form-control" required />
+                    </div>
+                    <div class="form-group">
+                        <label>Price</label>
+                        <input name="input.Price" type="number" min="0" class="form-control" required />
+                    </div>
+                    <div class="form-group">
+                        <label>Upload Image</label>
+                        <input type="file" name="iconFile" class="form-control" />
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="submit" class="btn btn-success">Create</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Modal -->
+<div class="modal fade" id="editModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="editForm" enctype="multipart/form-data">
+                <div class="modal-header">
+                    <h5 class="modal-title">Edit Offer</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="editId" />
+                    <div class="form-group">
+                        <label>Name</label>
+                        <input id="editName" name="input.Name" class="form-control" required />
+                    </div>
+                    <div class="form-group">
+                        <label>Description</label>
+                        <input id="editDescription" name="input.Description" class="form-control" required />
+                    </div>
+                    <div class="form-group">
+                        <label>Price</label>
+                        <input id="editPrice" name="input.Price" type="number" min="0" class="form-control" required />
+                    </div>
+                    <div class="form-group">
+                        <label>Upload New Image (optional)</label>
+                        <input type="file" name="iconFile" class="form-control" />
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="submit" class="btn btn-success">Save changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Modal -->
+<div class="modal fade" id="deleteModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Delete Offer</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                Are you sure you want to delete <strong id="deleteName"></strong>?
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger" onclick="submitDelete()">Delete</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function showAlert(message) {
+            document.getElementById("alertPlaceholder").innerHTML =
+                `<div class="alert alert-danger alert-dismissible fade show" role="alert">
+                    ${message}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>`;
+        }
+
+        function getToken() {
+            return document.querySelector('input[name="__RequestVerificationToken"]').value;
+        }
+
+        function sendForm(url, formData) {
+            fetch(url, {
+                method: 'POST',
+                headers: { 'RequestVerificationToken': getToken() },
+                body: formData
+            }).then(async res => {
+                if (res.ok) {
+                    location.reload();
+                } else {
+                    var message = "Something went wrong.";
+                    try {
+                        var err = await res.json();
+                        message = err.message || message;
+                    } catch (e) { }
+                    showAlert(message);
+                }
+            });
+        }
+
+        document.getElementById("createForm").addEventListener("submit", function (e) {
+            e.preventDefault();
+            sendForm('?handler=Create', new FormData(this));
+        });
+
+        function populateEditModal(btn) {
+            document.getElementById("editId").value = btn.dataset.id;
+            document.getElementById("editName").value = btn.dataset.name;
+            document.getElementById("editDescription").value = btn.dataset.description;
+            document.getElementById("editPrice").value = btn.dataset.price;
+        }
+
+        document.getElementById("editForm").addEventListener("submit", function (e) {
+            e.preventDefault();
+            var id = document.getElementById("editId").value;
+            sendForm('?handler=Edit&id=' + id, new FormData(this));
+        });
+
+        var deleteId = null;
+        function populateDeleteModal(btn) {
+            deleteId = btn.dataset.id;
+            document.getElementById("deleteName").innerText = btn.dataset.name;
+        }
+
+        function submitDelete() {
+            fetch('?handler=Delete&id=' + deleteId, {
+                method: 'POST',
+                headers: { 'RequestVerificationToken': getToken() }
+            }).then(res => {
+                if (res.ok) {
+                    location.reload();
+                } else {
+                    showAlert("Could not delete offer.");
+                }
+            });
+        }
+    </script>
+}

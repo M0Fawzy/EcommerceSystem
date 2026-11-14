@@ -1,0 +1,174 @@
+﻿@page
+@model Acme.MyProject.Web.Pages.CartModel
+@using Microsoft.AspNetCore.Mvc.Localization
+@using Acme.MyProject.Localization
+@inject IHtmlLocalizer<MyProjectResource> L
+@{
+    ViewData["Title"] = "Cart";
+    var totalPrice = Model.Carts.Sum(item => item.LineTotal);
+}
+@Html.AntiForgeryToken()
+
+<div id="alertPlaceholder" class="mt-3"></div>
+<h1>@L["Cart:Cart"]</h1>
+@if (!Model.Carts.Any())
+{
+    <p class="text-muted mt-3">@L["Cart:Empty"]</p>
+}
+else
+{
+    <table class="table mt-3">
+        <thead>
+            <tr>
+                <th>@L["Cart:Name"]</th>
+                <th>@L["Cart:Offer"]</th>
+                <th>@L["Cart:Quantity"]</th>
+                <th>@L["Cart:Price"]</th>
+                <th>@L["Cart:Total"]</th>
+                <th>@L["Cart:Actions"]</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in Model.Carts)
+            {
+                <tr>
+                    <td>@item.ProductName</td>
+                    <td>@item.OfferName</td>
+                    <td>@item.Quantity</td>
+                    <td>
+                        @if (item.OfferId == null)
+                        {
+                            @item.ProductPrice
+                        }
+                        else
+                        {
+                            <span class="text-muted">@L["Cart:Bundle"]</span>
+                        }
+                    </td>
+                    <td>@item.LineTotal</td>
+                    <td>
+                        <button type="button" class="btn btn-danger btn-sm" style="border-radius:20px"
+                                data-bs-toggle="modal" data-bs-target="#deleteModal"
+                                data-id="@item.Id" data-name="@(item.OfferId == null ? item.ProductName : item.OfferName)"
+                                onclick="populateDeleteModal(this)">
+                            <i class="bi bi-trash"></i> @(item.OfferId == null ? L["Cart:Delete"] : L["Cart:RemoveBundle"])
+                        </button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    <h4>@L["Cart:TotalPrice"]: @totalPrice.ToString("0.00") @L["Shop:Currency"]</h4>
+
+    <button type="button" style="border-radius:20px;" class="btn btn-brand" data-bs-toggle="modal" data-bs-target="#exampleModal">@L["Cart:Checkout"]</button>
+
+    <form method="post" asp-page-handler="Checkout">
+        <div id="exampleModal" class="modal fade" tabindex="-1" aria-labelledby="exampleModalLabel" aria-hidden="true">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h1 class="modal-title fs-5" id="exampleModalLabel">@L["Cart:OrderInfo"]</h1>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="form-group">
+                            <label class="control-label">@L["Cart:CustomerName"]</label>
+                            <input required type="text" name="Name" class="form-control" />
+                        </div>
+                        <div class="form-group">
+                            <label class="control-label">@L["Cart:PhoneNumber"]</label>
+                            <input required type="text" name="PhoneNumber" class="form-control" />
+                        </div>
+                        <div class="form-group">
+                            <label class="control-label">@L["Cart:Address"]</label>
+                            <input required type="text" name="Address" class="form-control" />
+                        </div>
+                        <div class="form-group">
+                            <label class="control-label">@L["Cart:Payment"]</label>
+                            <select name="Payment" class="form-select" required>
+                                <option value="">@L["Cart:SelectPayment"]</option>
+                                <option value="visa">@L["Cart:Visa"]</option>
+                                <option value="cash on delivery">@L["Cart:CashOnDelivery"]</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="control-label">@L["Cart:MapLink"]</label>
+                            <input required type="text" name="MapLink" class="form-control" />
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">@L["Cart:Close"]</button>
+                        <button type="submit" class="btn btn-success btn-brand">@L["Cart:SaveChanges"]</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </form>
+}
+
+<div class="modal fade" id="deleteModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">@L["Cart:DeleteTitle"]</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <span id="deleteMessage"></span>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">@L["Cart:Cancel"]</button>
+                <button type="button" class="btn btn-danger" onclick="submitDelete()">@L["Cart:Delete"]</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    h5 {
+        color: #d4eaea;
+    }
+</style>
+
+<script>
+    var txtDeleteConfirm = @Json.Serialize(L["Cart:DeleteConfirm"].Value);
+    var txtDeleteFailed = @Json.Serialize(L["Cart:DeleteFailed"].Value);
+
+    function showAlert(message) {
+        var box = document.getElementById("alertPlaceholder");
+        box.innerHTML = '<div class="alert alert-danger alert-dismissible fade show" role="alert"></div>';
+        var alertDiv = box.firstChild;
+        alertDiv.textContent = message;
+        alertDiv.insertAdjacentHTML("beforeend", '<button type="button" class="btn-close" data-bs-dismiss="alert"></button>');
+    }
+
+    function getToken() {
+        return document.querySelector('input[name="__RequestVerificationToken"]').value;
+    }
+
+    var deleteId = null;
+    function populateDeleteModal(btn) {
+        deleteId = btn.dataset.id;
+        document.getElementById("deleteMessage").textContent =
+            txtDeleteConfirm.replace("{0}", btn.dataset.name);
+    }
+
+    function submitDelete() {
+        fetch('?handler=Delete&id=' + deleteId, {
+            method: 'POST',
+            headers: { 'RequestVerificationToken': getToken() }
+        }).then(async res => {
+            if (res.ok) {
+                location.reload();
+                return;
+            }
+            var message = txtDeleteFailed;
+            try {
+                var err = await res.json();
+                message = (err.error && err.error.message) || err.message || message;
+            } catch (e) { }
+            showAlert(message);
+        });
+    }
+</script>

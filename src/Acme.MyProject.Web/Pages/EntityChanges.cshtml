@@ -1,0 +1,38 @@
+﻿@page
+@model Acme.MyProject.Web.Pages.EntityChangesModel
+@{
+}
+<table class="table mt-3">
+    <thead>
+        <tr>
+            <th>
+                Id
+            </th>
+            <th>
+                ChangeTime
+            </th>
+
+            <th>
+                EntityTypeFullName
+            </th>
+           
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var item in Model.Logs)
+        {
+            <tr>
+                <td>
+                    @Html.DisplayFor(model => item.Id)
+                </td>
+                <td>
+                    @Html.DisplayFor(model => item.ChangeTime)
+                </td>
+                <td>
+                    @Html.DisplayFor(model => item.EntityTypeFullName)
+                </td>
+                
+            </tr>
+        }
+    </tbody>
+</table>

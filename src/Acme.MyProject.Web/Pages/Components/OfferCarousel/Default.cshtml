@@ -1,0 +1,137 @@
+﻿@using Acme.MyProject
+@model List<OfferDto>
+
+<div class="offer-ticker">
+    <div class="offer-window">
+        <div class="offer-track" style="animation-duration: @(Model.Count * 8)s">
+            @for (int copy = 0; copy < 2; copy++)
+            {
+                <div class="offer-group" aria-hidden="@(copy == 1 ? "true" : null)">
+                    @foreach (var item in Model)
+                    {
+                        <div class="offer-item">
+                            <span class="offer-name">@item.Name</span>
+                            <span class="offer-price">@item.Price EGP</span>
+                            <button type="button" class="btn btn-brand btn-sm" style="border-radius:20px"
+                                    data-bs-toggle="modal" data-bs-target="#offerModal"
+                                    data-offerid="@item.Id" data-offername="@item.Name"
+                                    onclick="setOffer(this)">
+                                <i class="bi bi-bag"></i> Add To Cart
+                            </button>
+                            <button type="button" class="btn btn-light btn-sm" style="border-radius:20px"
+                                    data-bs-toggle="modal" data-bs-target="#offerInfo-@item.Id">
+                                <i class="bi bi-eye"></i> Show offer
+                            </button>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+    <button type="button" class="btn-close btn-close-white offer-close" aria-label="Close"
+            onclick="document.querySelector('.offer-ticker').classList.add('d-none')"></button>
+</div>
+@foreach (var item in Model)
+{
+    <div id="offerInfo-@item.Id" class="modal fade" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">@item.Name</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div>
+
+                    @if (item.Picture != null && item.Picture.Length > 0)
+                    {
+                            <img src="/OfferImage?id=@item.Id" class="img-thumbnail d-block w-100" style="height:200px;object-fit:contain" alt="@item.Name" />
+                    }
+                    else
+                    {
+                        <span class="text-muted">No icon</span>
+                    }
+                    </div>
+                    <div>
+                        @if (!string.IsNullOrWhiteSpace(item.Description))
+                        {
+                            <p>@item.Description</p>
+                        }
+                    </div>
+                    <strong>Includes</strong>
+                    <ul class="mb-0">
+
+                        @foreach (var name in item.ProductNames ?? new List<string>())
+                        {
+                            
+                            <li>1x @name</li>
+                        }
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+<div id="offerModal" class="modal fade" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            @Html.AntiForgeryToken()
+            <div class="modal-header">
+                <h1 class="modal-title fs-5">Add Bundle To Cart</h1>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="offerModalError"></div>
+                <input type="hidden" id="offerModalId" />
+                <div class="form-group">
+                    <label class="control-label">Offer:</label>
+                    <input id="offerModalName" class="form-control" readonly />
+                </div>
+                <div class="form-group">
+                    <label class="control-label">Quantity:</label>
+                    <input id="offerModalQuantity" type="number" min="1" value="1" class="form-control" />
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-success btn-brand" onclick="addOfferToCart()">Save changes</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function setOffer(btn) {
+        document.getElementById("offerModalId").value = btn.dataset.offerid;
+        document.getElementById("offerModalName").value = btn.dataset.offername;
+        document.getElementById("offerModalQuantity").value = 1;
+        document.getElementById("offerModalError").innerHTML = "";
+    }
+
+    function addOfferToCart() {
+        var modalEl = document.getElementById("offerModal");
+        var token = modalEl.querySelector('input[name="__RequestVerificationToken"]').value;
+        var formData = new FormData();
+        formData.append("offerId", document.getElementById("offerModalId").value);
+        formData.append("quantity", document.getElementById("offerModalQuantity").value);
+
+        fetch('/Shop?handler=AddOfferCart', {
+            method: 'POST',
+            headers: { 'RequestVerificationToken': token },
+            body: formData
+        }).then(async res => {
+            var data = null;
+            try { data = await res.json(); } catch (e) { }
+
+            if (res.ok && data) {
+                var badge = document.getElementById("lblCartCount");
+                if (badge) badge.innerHTML = data.count;
+                bootstrap.Modal.getInstance(modalEl).hide();
+            } else {
+                var message = (data && data.message) ? data.message : "Something went wrong.";
+                document.getElementById("offerModalError").innerHTML =
+                    '<div class="alert alert-danger">' + message + '</div>';
+            }
+        });
+    }
+</script>

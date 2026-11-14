@@ -1,0 +1,54 @@
+﻿@page
+@model Acme.MyProject.Web.Pages.LogsModel
+@{
+    ViewData["Title"] = "Logs";
+}
+
+<table class="table mt-3">
+    <thead>
+        <tr>
+            <th>
+                Username
+            </th>
+            <th>
+                ExecutionTime
+            </th>
+
+            <th>
+                HttpMethod
+            </th>
+            <th>
+                Url
+            </th>
+            <th>
+                HttpStatusCode
+            </th>
+            <th>
+
+            </th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var item in Model.Logs)
+        {
+            <tr>
+                <td>
+                    @Html.DisplayFor(model => item.Username)
+                </td>
+                <td>
+                    @Html.DisplayFor(model => item.ExecutionTime)
+                </td>
+                <td>
+                    @Html.DisplayFor(model => item.HttpMethod)
+                </td>
+                <td>
+                    @Html.DisplayFor(model => item.Url)
+                </td>
+                <td>
+                    @Html.DisplayFor(model => item.HttpStatusCode)
+                </td>
+                <td><a asp-page="/LogsDetails" asp-route-id="@item.Id" class="btn btn-brand btn-sm">Details</a></td>
+            </tr>
+        }
+    </tbody>
+</table>

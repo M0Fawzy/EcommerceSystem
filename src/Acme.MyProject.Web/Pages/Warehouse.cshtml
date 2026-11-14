@@ -1,0 +1,97 @@
+﻿@page
+@model Acme.MyProject.Web.Pages.WarehouseModel
+@{
+    ViewData["Title"] = "Warehouses";
+}
+
+@if (Model.Error != null)
+{
+    <div class="alert alert-danger">@Model.Error</div>
+}
+
+<form method="post" asp-page-handler="Create" class="row g-2 mb-3">
+    <div class="col-md-4">
+        <input name="name" class="form-control" placeholder="Warehouse name" required
+               maxlength="@Acme.MyProject.WarehouseConsts.MaxNameLength" />
+    </div>
+    <div class="col-md-2">
+        <button type="submit" class="btn btn-brand" style="border-radius:20px"><i class="bi bi-plus"></i> Add</button>
+    </div>
+</form>
+
+<table class="table mt-3">
+    <thead>
+        <tr><th>Name</th><th>Total stocks</th><th>Actions</th></tr>
+    </thead>
+    <tbody>
+        @foreach (var item in Model.Warehouses)
+        {
+            <tr>
+                <td>@item.Name</td>
+                <td>@item.TotalStock</td>
+                <td>
+                    <button type="button" class="btn btn-brand btn-sm" style="border-radius:20px"
+                            data-warehouseid="@item.Id" data-name="@item.Name" onclick="showStock(this)">
+                        <i class="bi bi-eye"></i> Details
+                    </button>
+                    <form method="post" asp-page-handler="Delete" asp-route-id="@item.Id" class="d-inline"
+                          onsubmit="return confirm('Delete this warehouse?')">
+                        <button type="submit" class="btn btn-danger btn-sm" style="border-radius:20px">
+                            <i class="bi bi-trash"></i> Delete
+                        </button>
+                    </form>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+<div class="modal fade" id="stockModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="stockModalTitle">Stock</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="stockModalError" class="text-danger"></div>
+                <table class="table mb-0">
+                    <thead><tr><th>Product</th><th>Quantity</th></tr></thead>
+                    <tbody id="stockRows"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function showStock(btn) {
+            var rows = document.getElementById("stockRows");
+            var err = document.getElementById("stockModalError");
+            rows.textContent = "";
+            err.textContent = "";
+            document.getElementById("stockModalTitle").textContent = btn.dataset.name;
+            bootstrap.Modal.getOrCreateInstance(document.getElementById("stockModal")).show();
+
+            fetch('?handler=Stock&id=' + btn.dataset.warehouseid)
+                .then(function (res) { if (!res.ok) throw new Error(); return res.json(); })
+                .then(function (items) {
+                    if (items.length === 0) {
+                        err.textContent = "No stock in this warehouse.";
+                        return;
+                    }
+                    items.forEach(function (i) {
+                        var tr = document.createElement("tr");
+                        [i.product, i.quantity].forEach(function (v) {
+                            var td = document.createElement("td");
+                            td.textContent = v;
+                            tr.appendChild(td);
+                        });
+                        rows.appendChild(tr);
+                    });
+                })
+                .catch(function () { err.textContent = "Could not load the stock."; });
+        }
+    </script>
+}

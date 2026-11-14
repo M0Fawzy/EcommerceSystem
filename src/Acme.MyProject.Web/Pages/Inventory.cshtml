@@ -1,0 +1,251 @@
+﻿@page
+@model Acme.MyProject.Web.Pages.InventoryModel
+@{
+    ViewData["Title"] = "Inventory";
+}
+@if (Model.Error != null)
+{
+    <div class="alert alert-danger">@Model.Error</div>
+}
+<button type="button" class="btn btn-brand mb-3" data-bs-toggle="modal" data-bs-target="#restockManyModal">Restock many</button>
+
+<div class="modal fade" id="restockManyModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <form method="post" asp-page-handler="RestockMany" class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Restock many</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group mb-3">
+                    <label>Warehouse</label>
+                    <select name="warehouseId" asp-items="Model.WarehouseList" class="form-select" required></select>
+                </div>
+                <table class="table mb-0">
+                    <thead><tr><th>Product</th><th>Current</th><th>Add</th></tr></thead>
+                    <tbody>
+                        @for (int i = 0; i < Model.Inventories.Count; i++)
+                        {
+                            var item = Model.Inventories[i];
+                            <tr>
+                                <td>@item.ProductName<input type="hidden" name="items[@i].ProductId" value="@item.ProductId" /></td>
+                                <td>@item.CurrentStock</td>
+                                <td><input name="items[@i].Amount" type="number" min="0" value="0" class="form-control" /></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="submit" class="btn btn-success">Restock</button>
+            </div>
+        </form>
+    </div>
+</div>
+<table class="table mt-3">
+    <thead>
+        <tr>
+            <th>
+                ProductName
+            </th>
+            <th>
+                Stock
+            </th>
+
+            <th>
+                CurrentStock
+            </th>
+            <th>
+                Warehouses
+            </th>
+            <th>
+                Actions
+            </th>
+
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var item in Model.Inventories)
+        {
+            <tr>
+                <td>
+                    @Html.DisplayFor(model => item.ProductName)
+                </td>
+                <td>
+                    @Html.DisplayFor(model => item.Stock)
+                </td>
+                <td>
+                    @Html.DisplayFor(model => item.CurrentStock)
+                </td>
+                <td>
+                    @foreach (var w in item.Warehouses)
+                    {
+                        <div>@w.WarehouseName: @w.Quantity</div>
+                    }
+                </td>
+                <td>
+                    <button data-productid="@item.ProductId" onclick="setProduct(this)" type="button" style="border-radius:20px" class="btn btn-brand-outline" data-bs-toggle="modal" data-bs-target="#createModal">
+                        <i class="bi bi-plus"></i> Restock
+                    </button>
+
+                    <button data-productid="@item.ProductId" onclick="setCountProduct(this)" type="button"
+                            style="border-radius:20px" class="btn btn-brand-outline"
+                            data-bs-toggle="modal" data-bs-target="#countModal">
+                        <i class="bi bi-clipboard-check"></i> Count
+                    </button>
+
+                    <button data-productid="@item.ProductId" onclick="setTransferProduct(this)" type="button"
+                            style="border-radius:20px" class="btn btn-brand-outline"
+                            data-bs-toggle="modal" data-bs-target="#transferModal">
+                        <i class="bi bi-arrow-left-right"></i> Transfer
+                    </button>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+<div class="modal fade" id="createModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="createForm" method="post" asp-page-handler="Restock">
+                <div class="modal-header">
+                    <h5 class="modal-title">Restock</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="productid" id="editId" />
+                    <div class="form-group">
+                        <label>Amount</label>
+                        <input name="amount" type="number" min="1" class="form-control" required />
+                    </div>
+                    <div class="form-group">
+                        <label>Warehouse</label>
+                        <select name="warehouseId" asp-items="Model.WarehouseList" class="form-select" required></select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="submit" class="btn btn-success">Add</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="countModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <form method="post" asp-page-handler="Stocktake">
+                <div class="modal-header">
+                    <h5 class="modal-title">Stocktake</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="productid" id="countProductId" />
+                    <div class="form-group">
+                        <label>Counted quantity</label>
+                        <input id="countValue" name="counted" type="number" min="0" class="form-control" required />
+                    </div>
+                    <div class="form-group">
+                        <label>Warehouse</label>
+                        <select name="warehouseId" asp-items="Model.WarehouseList" class="form-select" required></select>
+                    </div>
+
+                    <hr />
+                    <h6>Recent movements</h6>
+                    <div id="historyError" class="text-muted"></div>
+                    <table class="table table-sm mb-0">
+                        <thead>
+                            <tr><th>Date</th><th>Warehouse</th><th>Type</th><th>Change</th><th>By</th><th>Order</th></tr>
+                        </thead>
+                        <tbody id="historyRows"></tbody>
+                    </table>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="submit" class="btn btn-success">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="transferModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="post" asp-page-handler="Transfer">
+                <div class="modal-header">
+                    <h5 class="modal-title">Transfer stock</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="productid" id="transferProductId" />
+                    <div class="form-group">
+                        <label>From</label>
+                        <select name="fromWarehouseId" asp-items="Model.WarehouseList" class="form-select" required></select>
+                    </div>
+                    <div class="form-group mt-2">
+                        <label>To</label>
+                        <select name="toWarehouseId" asp-items="Model.WarehouseList" class="form-select" required></select>
+                    </div>
+                    <div class="form-group mt-2">
+                        <label>Quantity</label>
+                        <input name="quantity" type="number" min="1" class="form-control" required />
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="submit" class="btn btn-success">Transfer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+@section Scripts {
+    <script>
+        function setProduct(btn) {
+            document.getElementById("editId").value = btn.dataset.productid;
+        }
+
+        var historyRequest = 0;
+
+        function setCountProduct(btn) {
+            var productId = btn.dataset.productid;
+            document.getElementById("countProductId").value = productId;
+            document.getElementById("countValue").value = "";
+
+            var rows = document.getElementById("historyRows");
+            var msg = document.getElementById("historyError");
+            rows.textContent = "";
+            msg.textContent = "Loading...";
+
+            var thisRequest = ++historyRequest;
+
+            fetch('?handler=History&productId=' + productId)
+                .then(function (res) { if (!res.ok) throw new Error(); return res.json(); })
+                .then(function (items) {
+                    if (thisRequest !== historyRequest) return; // a newer click superseded this one
+                    msg.textContent = items.length === 0 ? "No movements yet." : "";
+                    items.forEach(function (m) {
+                        var tr = document.createElement("tr");
+                        [m.date, m.warehouse, m.type, m.change, m.user, m.orderId ? "#" + m.orderId : ""]
+                            .forEach(function (v) {
+                                var td = document.createElement("td");
+                                td.textContent = v == null ? "" : v;
+                                tr.appendChild(td);
+                            });
+                        rows.appendChild(tr);
+                    });
+                })
+                .catch(function () {
+                    if (thisRequest === historyRequest) msg.textContent = "Could not load the history.";
+                });
+        }
+
+        function setTransferProduct(btn) {
+            document.getElementById("transferProductId").value = btn.dataset.productid;
+        }
+    </script>
+}

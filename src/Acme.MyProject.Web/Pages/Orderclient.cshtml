@@ -1,0 +1,177 @@
+﻿@page
+@using Acme.MyProject
+@using Acme.MyProject.Entities
+@using static Acme.MyProject.Entities.Enum
+@model Acme.MyProject.Web.Pages.OrderclientModel
+@using Microsoft.AspNetCore.Mvc.Localization
+@using Acme.MyProject.Localization
+@inject IHtmlLocalizer<MyProjectResource> L
+@{
+    ViewData["Title"] = L["Orders:Title"].Value;
+}
+@if (Model.Error != null)
+{
+    <div class="alert alert-danger">@Model.Error</div>
+}
+@if (!Model.Orders.Any())
+{
+    <p class="text-muted mt-3">@L["Orders:Empty"]</p>
+}
+else
+{
+    <table class="table mt-3">
+        <thead>
+            <tr>
+                <th>@L["Orders:Date"]</th>
+                <th>@L["Orders:Name"]</th>
+                <th>@L["Orders:Phone"]</th>
+                <th>@L["Orders:Address"]</th>
+                <th>@L["Orders:MapLink"]</th>
+                <th>@L["Orders:Payment"]</th>
+                <th>@L["Orders:Product"]</th>
+                <th>@L["Orders:Quantity"]</th>
+                <th>@L["Orders:Price"]</th>
+                <th>@L["Orders:Status"]</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in Model.Orders)
+            {
+                var lines = item.ProductInfo ?? new List<OrderProductDto>();
+                     var hasReturn = Model.Returns.TryGetValue(item.Id, out var returnStatus); 
+                <tr>
+                    <td>@item.Date.ToString("g")</td>
+                    <td>@item.Name</td>
+                    <td>@item.PhoneNumber</td>
+                    <td>@item.Address</td>
+                    <td>@item.MapLink</td>
+                    <td>@item.Payment</td>
+                    <td>
+                        @foreach (var k in lines)
+                        {
+                            @k.ProductName
+                            @if (k.OfferName != null)
+                            {
+                                <small class="text-muted">(@L["Orders:BundleLabel", k.OfferName])</small>
+                            }
+                            <br />
+                        }
+                    </td>
+                    <td>
+                        @foreach (var k in lines)
+                        {
+                            @k.Quantity
+                            <br />
+                        }
+                    </td>
+                    <td>
+                        @foreach (var k in lines)
+                        {
+                            if (k.OfferName != null && k.Price == 0)
+                            {
+                                <span class="text-muted">@L["Orders:Included"]</span>
+                            }
+                            else
+                            {
+                                @k.Price
+                            }
+                            <br />
+                        }
+                    </td>
+                    
+                    <td>
+                        <span class="status-@item.OrderStatus.ToString().ToLower()">@L["Orders:Status:" + item.OrderStatus]</span>
+                        @if (item.OrderStatus == Order.Status.Accepted)
+                        {
+                            if (hasReturn)
+                            {
+                                <br /><small class="text-muted">@L["Orders:ReturnStatus:" + returnStatus]</small>
+                            }
+                            @if (!hasReturn || returnStatus == ReturnStatus.Rejected)
+                            {
+                                <button type="button" class="btn btn-brand-outline btn-sm mt-1"
+                                        data-bs-toggle="modal" data-bs-target="#returnModal"
+                                        data-orderid="@item.Id" onclick="setReturnOrder(this)">
+                                    @L["Orders:Return"]
+                                </button>
+                            }
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+<div class="modal fade" id="returnModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="post" asp-page-handler="Return">
+                <div class="modal-header">
+                    <h5 class="modal-title">@L["Orders:Return"]</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="orderId" id="returnOrderId" />
+                    <div class="form-group">
+                        <label class="control-label">@L["Orders:ReturnReasonLabel"]</label>
+                        <select name="reason" id="returnReason" class="form-select" required onchange="toggleNoteRequired()">
+                            @foreach (var r in new[] { ReturnReason.DamagedGoods, ReturnReason.WrongItem, ReturnReason.Other })
+                            {
+                                <option value="@r">@L["Orders:ReturnReason:" + r]</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="form-group mt-2">
+                        <label class="control-label">@L["Orders:ReturnNote"]</label>
+                        <textarea name="note" id="returnNote" class="form-control" rows="3"
+                                  maxlength="@Acme.MyProject.ReturnRequestConsts.MaxNoteLength"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">@L["Cart:Close"]</button>
+                    <button type="submit" class="btn btn-success btn-brand">@L["Orders:ReturnSubmit"]</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+
+<style>
+    .status-pending {
+        background-color: var(--c-accent);
+        color: #fff;
+        padding: 2px 10px;
+        border-radius: 12px;
+    }
+
+    .status-accepted {
+        background-color: var(--c-primary);
+        color: #fff;
+        padding: 2px 10px;
+        border-radius: 12px;
+    }
+
+    .status-rejected {
+        background-color: var(--c-danger);
+        color: #fff;
+        padding: 2px 10px;
+        border-radius: 12px;
+    }
+</style>
+
+@section Scripts {
+    <script>
+        function setReturnOrder(btn) {
+            document.getElementById("returnOrderId").value = btn.dataset.orderid;
+            document.getElementById("returnReason").selectedIndex = 0;
+            document.getElementById("returnNote").value = "";
+            toggleNoteRequired();
+        }
+
+        function toggleNoteRequired() {
+            document.getElementById("returnNote").required =
+                document.getElementById("returnReason").value === "Other";
+        }
+    </script>
+}

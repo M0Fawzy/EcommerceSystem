@@ -1,0 +1,82 @@
+﻿@page
+@using static Acme.MyProject.Entities.Enum
+@model Acme.MyProject.Web.Pages.AnswerModel
+@{
+    ViewData["Title"] = "Answer";
+}
+<div>
+
+
+    <div id="showme">
+    </div>
+
+    <form id="answerForm" method="post" asp-page-handler="AddAnswer">
+        @for (int i = 0; i < Model.Questions.Count; i++)
+        {
+
+            var item = Model.Questions[i];
+            <div>
+
+                
+                <div class="card" style="color:#d4eaea">
+                    <div class="card-body">
+                        @item.QuestionText
+                    </div>
+                </div>
+                <input type="hidden" name="submissions[@i].QuestionId" value="@item.Id" />
+                @if (item.Type == QuestionType.Text)
+                {
+                    <div class="form-group">
+                        <label class="control-label">Answer Text:</label>
+                        <input type="text" name="submissions[@i].AnswerText" class="form-control" />
+                    </div>
+                }
+
+                @if (item.Type == QuestionType.Rating)
+                {
+                    <div class="form-group">
+                        <label class="control-label">Answer Text:</label>
+                        <input type="text" name="submissions[@i].RatingValue" class="form-control" />
+                    </div>
+                }
+
+                @if (item.Type == QuestionType.MCQ)
+                {
+                    <div class="form-group">
+                        @foreach (var ques in item.Options)
+                        {
+                            <label class="control-label">@ques.OptionText</label>
+                            <input name="submissions[@i].QuestionOptionId" value="@ques.Id" type="radio">
+                        }
+
+                    </div>
+                }
+            </div>
+            <br />
+        }
+        <button type="submit" class="btn btn-brand">Submit Answers</button>
+    </form>
+    <br />
+</div>
+@section Scripts {
+    <script>
+        var alertHtmll = `
+                <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                    answers have been submitted
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>`;
+
+            document.querySelector("#answerForm").addEventListener("submit", function(event) {
+            event.preventDefault();
+
+            $("#showme").html(alertHtmll);
+
+            var theForm = event.target;
+
+            setTimeout(function () {
+                $("#showme").html("");
+                theForm.submit();
+            }, 3000);
+        });
+    </script>
+}
