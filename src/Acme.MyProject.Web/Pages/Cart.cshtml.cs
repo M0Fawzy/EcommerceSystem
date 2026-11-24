@@ -20,8 +20,12 @@ namespace Acme.MyProject.Web.Pages
         {
             Carts=await _cartAppService.GetListAsync();
         }
-        public async Task<IActionResult> OnPostCheckoutAsync(string Name, string Address, string Payment, string MapLink, string PhoneNumber) { 
-        await _cartAppService.Checkout(Name, Address, Payment, MapLink, PhoneNumber);
+        public async Task<IActionResult> OnPostCheckoutAsync(string Name, string Address, string Payment, string MapLink, string PhoneNumber) {
+            if (User.Identity?.IsAuthenticated != true)
+            {
+                return Redirect("/Account/Login?returnUrl=/Cart");
+            }
+            await _cartAppService.Checkout(Name, Address, Payment, MapLink, PhoneNumber);
             return RedirectToPage();
         }
         public async Task<IActionResult> OnPostDeleteAsync([FromQuery] int id)

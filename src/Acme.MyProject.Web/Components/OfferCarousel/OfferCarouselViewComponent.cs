@@ -20,7 +20,7 @@ namespace Acme.MyProject.Web.Components.OfferCarousel
         
         public async Task<IViewComponentResult> InvokeAsync()
         {
-            if (!_currentUser.IsAuthenticated || _currentUser.IsInRole("admin"))
+            if (_currentUser.IsAuthenticated && _currentUser.IsInRole("admin"))
             {
                 return Content(string.Empty);
             }

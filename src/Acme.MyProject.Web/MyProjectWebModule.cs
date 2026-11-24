@@ -5,6 +5,7 @@ using Acme.MyProject.Web.Menus;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -123,7 +124,10 @@ public class MyProjectWebModule : AbpModule
         {
             options.Contributors.Add(new MyProjectToolbarContributor());
         });
-
+        Configure<MvcOptions>(options =>
+        {
+            options.Filters.AddService<CartMergeFilter>();
+        });
     }
 
     private void ConfigureAuthentication(ServiceConfigurationContext context)

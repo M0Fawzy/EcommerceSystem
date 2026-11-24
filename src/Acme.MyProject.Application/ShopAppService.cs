@@ -17,7 +17,7 @@ using Volo.Abp.Users;
 
 namespace Acme.MyProject
 {
-    [Authorize]
+    
     public class ShopAppService : ApplicationService, IShopAppService
     {
         private readonly IRepository<Product, int> _ProductRepository;
@@ -29,8 +29,9 @@ namespace Acme.MyProject
         private readonly IRepository<ProductImage, int> _ProductImageRepository;
         private readonly IRepository<Answer, int> _AnswerRepository;
         private readonly IRepository<ProductFeedback, int> _ProductFeedbackRepository;
+        private readonly ICartOwner _cartOwner;
 
-        public ShopAppService(IRepository<Product, int> ProductRepository, IRepository<Cart,int> CartRepository, IRepository<Order, int> OrderRepository, IRepository<OrderProduct,int> OrderProductRepository, IRepository<Offer, int> OfferRepository, IRepository<Question, int> QuestionRepository, IRepository<ProductImage, int> ProductImageRepository, IRepository<Answer, int> AnswerRepository, IRepository<ProductFeedback, int> ProductFeedbackRepository) {
+        public ShopAppService(IRepository<Product, int> ProductRepository, IRepository<Cart,int> CartRepository, IRepository<Order, int> OrderRepository, IRepository<OrderProduct,int> OrderProductRepository, IRepository<Offer, int> OfferRepository, IRepository<Question, int> QuestionRepository, IRepository<ProductImage, int> ProductImageRepository, IRepository<Answer, int> AnswerRepository, IRepository<ProductFeedback, int> ProductFeedbackRepository, ICartOwner cartOwner) {
             _ProductRepository=ProductRepository;
             _CartRepository = CartRepository;
             _OrderRepository = OrderRepository;
@@ -40,10 +41,12 @@ namespace Acme.MyProject
             _ProductImageRepository = ProductImageRepository;
             _AnswerRepository = AnswerRepository;
             _ProductFeedbackRepository = ProductFeedbackRepository;
+            _cartOwner = cartOwner;
         }
+        [AllowAnonymous]
         public async Task<int> AddCart(int id, int quantity)
         {
-            var uid=CurrentUser.Id;
+            //var uid=CurrentUser.Id;
             var queryablee = await _ProductRepository.GetQueryableAsync();
             var product = await queryablee.Include(p => p.Inventory).FirstOrDefaultAsync(i => i.Id == id);
             if (product == null)
@@ -62,22 +65,32 @@ namespace Acme.MyProject
             {
                 throw new UserFriendlyException(product.Name + " has only " + product.Inventory.CurrentStock + " Left");
             }
-            
-           
-            
-            if (await _CartRepository.AnyAsync(u => u.UserId == uid && u.ProductId == id && u.OfferId == null)) {
 
+
+
+            //if (await _CartRepository.AnyAsync(u => u.UserId == uid && u.ProductId == id && u.OfferId == null)) {
+
+            //    throw new UserFriendlyException("Product Already Added");
+            //}
+            //else
+            //{
+            //    await _CartRepository.InsertAsync(new Cart() { UserId = (Guid)uid, Quantity = quantity, ProductId = id },autoSave:true);
+            //}
+            //var queryable = await _CartRepository.GetQueryableAsync();
+            //var count = await queryable.Where(u => u.UserId == uid).SumAsync(c => c.Quantity);
+            //return (count);
+            var uid = _cartOwner.GetOrCreateOwnerId();   // after the validations, so failed requests don't create a cookie
+            if (await _CartRepository.AnyAsync(u => u.UserId == uid && u.ProductId == id && u.OfferId == null))
+            {
                 throw new UserFriendlyException("Product Already Added");
             }
-            else
-            {
-                await _CartRepository.InsertAsync(new Cart() { UserId = (Guid)uid, Quantity = quantity, ProductId = id },autoSave:true);
-            }
+            await _CartRepository.InsertAsync(new Cart() { UserId = uid, Quantity = quantity, ProductId = id }, autoSave: true);
+
             var queryable = await _CartRepository.GetQueryableAsync();
             var count = await queryable.Where(u => u.UserId == uid).SumAsync(c => c.Quantity);
-            return (count);
+            return count;
         }
-
+        [Authorize]
         public async Task RateAsync(int questionId, int rating)
         {
             if (rating < 1 || rating > 5)
@@ -103,10 +116,10 @@ namespace Acme.MyProject
                 new Answer { UserId = (Guid)uid, QuestionId = questionId, RatingValue = rating },
                 autoSave: true);
         }
-
+        [AllowAnonymous]
         public async Task<int> AddOfferToCart(int offerId, int quantity)
         {
-            var uid = CurrentUser.Id;
+            //var uid = CurrentUser.Id;
             var queryable= await _OfferRepository.GetQueryableAsync();
             var offer = await queryable.Include(p => p.OfferProducts).ThenInclude(o => o.Product).ThenInclude(i => i.Inventory).FirstOrDefaultAsync(c=>c.Id==offerId);
             if(offer== null)
@@ -134,28 +147,44 @@ namespace Acme.MyProject
                     throw new UserFriendlyException(item.Product.Name + " has only " + item.Product.Inventory.CurrentStock + " Left");
                 }
             }
+            //if (await _CartRepository.AnyAsync(u => u.UserId == uid && u.OfferId == offerId))
+            //{
+
+            //    throw new UserFriendlyException("Offer Already Added");
+            //}
+            //else
+            //{
+            //    foreach (var item in offer.OfferProducts)
+            //    {
+
+
+
+            //        await _CartRepository.InsertAsync(new Cart() { UserId = (Guid)uid, Quantity = quantity, OfferId = offerId, ProductId = item.ProductId }, autoSave: true);
+
+            //    }
+            //}
+
+            //var queryablee = await _CartRepository.GetQueryableAsync();
+            //var count = await queryablee.Where(u => u.UserId == uid).SumAsync(c => c.Quantity);
+            //return (count);
+
+            var uid = _cartOwner.GetOrCreateOwnerId();
             if (await _CartRepository.AnyAsync(u => u.UserId == uid && u.OfferId == offerId))
             {
-
                 throw new UserFriendlyException("Offer Already Added");
             }
-            else
+            foreach (var item in offer.OfferProducts)
             {
-                foreach (var item in offer.OfferProducts)
-                {
-
-
-
-                    await _CartRepository.InsertAsync(new Cart() { UserId = (Guid)uid, Quantity = quantity, OfferId = offerId, ProductId = item.ProductId }, autoSave: true);
-
-                }
+                await _CartRepository.InsertAsync(
+                    new Cart() { UserId = uid, Quantity = quantity, OfferId = offerId, ProductId = item.ProductId },
+                    autoSave: true);
             }
 
             var queryablee = await _CartRepository.GetQueryableAsync();
             var count = await queryablee.Where(u => u.UserId == uid).SumAsync(c => c.Quantity);
-            return (count);
+            return count;
         }
-
+        [AllowAnonymous]
         public async Task<ProductDto> GetAsync(int id)
         {
             var queryable=await _ProductRepository.GetQueryableAsync();
@@ -166,6 +195,7 @@ namespace Acme.MyProject
             }
             return ObjectMapper.Map<Product, ProductDto>(product);
         }
+        [AllowAnonymous]
         public async Task<ProductDetailsDto> GetDetailsAsync(int id)
         {
             var queryable = await _ProductRepository.GetQueryableAsync();
@@ -245,7 +275,7 @@ namespace Acme.MyProject
 
             return dto;
         }
-
+        [Authorize]
         public async Task AddFeedbackAsync(int productId, string text)
         {
             text = text?.Trim();
@@ -271,7 +301,7 @@ namespace Acme.MyProject
                 Date = DateTime.Now
             }, autoSave: true);
         }
-
+        [AllowAnonymous]
         public async Task<List<ProductDto>> GetListAsync(GetProductListDto input)
         {
             var queryable=await _ProductRepository.GetQueryableAsync();
@@ -288,10 +318,11 @@ namespace Acme.MyProject
             var products = await query.ToListAsync();
             return ObjectMapper.Map<List<Product>,List<ProductDto>>(products);
         }
-
+        [AllowAnonymous]
         public async Task<int> SetCartQuantityAsync(int productid, int quantity)
         {
-            var uid = CurrentUser.Id;
+            //var uid = CurrentUser.Id;
+            var uid = _cartOwner.GetOwnerId() ?? Guid.Empty;
             var queryable=await _CartRepository.GetQueryableAsync();
             var cart = await queryable.Where(u=>u.UserId==uid).Include(p => p.Product).ThenInclude(s => s.Inventory).FirstOrDefaultAsync(i => i.ProductId == productid && i.OfferId==null);
             if (cart == null)

@@ -22,6 +22,7 @@ namespace Acme.MyProject.Web.Pages
 
         public async Task OnGetAsync(int id)
         {
+
             Product = await _shopAppService.GetDetailsAsync(id);
             var cart = await _cartAppService.GetListAsync();
             CartQuantity = cart
@@ -57,6 +58,10 @@ namespace Acme.MyProject.Web.Pages
         }
         public async Task<IActionResult> OnPostRateAsync(int questionId, int rating)
         {
+            if (User.Identity?.IsAuthenticated != true)
+            {
+                return BadRequest(new { message = "Please log in first." });
+            }
             try
             {
                 await _shopAppService.RateAsync(questionId, rating);
@@ -70,6 +75,10 @@ namespace Acme.MyProject.Web.Pages
 
         public async Task<IActionResult> OnPostAddFeedbackAsync(int id, string text)
         {
+            if (User.Identity?.IsAuthenticated != true)
+            {
+                return BadRequest(new { message = "Please log in first." });
+            }
             try
             {
                 await _shopAppService.AddFeedbackAsync(id, text);

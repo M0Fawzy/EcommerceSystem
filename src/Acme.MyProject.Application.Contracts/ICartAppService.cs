@@ -12,5 +12,6 @@ namespace Acme.MyProject
         Task<CartDto> GetAsync(int id);
         Task Checkout(string Name, string Address, string Payment, string MapLink, string PhoneNumber);
         Task DeleteAsync(int id);
+        Task MergeGuestCartAsync();
     }
 }

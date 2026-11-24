@@ -61,7 +61,16 @@ else
 
     <h4>@L["Cart:TotalPrice"]: @totalPrice.ToString("0.00") @L["Shop:Currency"]</h4>
 
-    <button type="button" style="border-radius:20px;" class="btn btn-brand" data-bs-toggle="modal" data-bs-target="#exampleModal">@L["Cart:Checkout"]</button>
+    @if (User.Identity?.IsAuthenticated == true)
+    {
+        <button type="button" style="border-radius:20px;" class="btn btn-brand" data-bs-toggle="modal" data-bs-target="#exampleModal">@L["Cart:Checkout"]</button>
+    }
+    else
+    {
+        <div class="alert alert-info mt-3">@L["Cart:LoginRequired"]</div>
+        <a class="btn btn-brand" style="border-radius:20px" href="/Account/Login?returnUrl=/Cart">@L["Cart:Login"]</a>
+        <a class="btn btn-brand-outline" style="border-radius:20px" href="/Account/Register?returnUrl=/Cart">@L["Cart:Register"]</a>
+    }
 
     <form method="post" asp-page-handler="Checkout">
         <div id="exampleModal" class="modal fade" tabindex="-1" aria-labelledby="exampleModalLabel" aria-hidden="true">

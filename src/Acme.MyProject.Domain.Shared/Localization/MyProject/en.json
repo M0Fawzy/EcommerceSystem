@@ -4,6 +4,7 @@
     "AppName": "Key2Commerce",
     "Menu:Home": "Home",
     "Welcome": "Welcome",
+    "Login:Guest": "Continue as guest",
     "LongWelcomeMessage": "Welcome to the application. This is a startup project based on the ABP framework. For more information, visit abp.io.",
     "Shop:List": "List",
     "Shop:Grid": "Grid",
@@ -44,6 +45,9 @@
     "Cart:DeleteConfirm": "Are you sure you want to delete {0}?",
     "Cart:Cancel": "Cancel",
     "Cart:DeleteFailed": "Could not delete the item",
+    "Cart:LoginRequired": "Please log in or create an account to complete the purchase",
+    "Cart:Login": "Login",
+    "Cart:Register": "Register",
     "Orders:Title": "My Orders",
     "Orders:Empty": "You have no orders yet",
     "Orders:Date": "Date",
@@ -94,6 +98,6 @@
     "Orders:ReturnReason:WrongItem": "Wrong item",
     "Orders:ReturnReason:Other": "Other",
     "Menu:Warehouses": "Warehouses",
-    "Menu:Carriers":"Carriers"
+    "Menu:Carriers": "Carriers"
   }
 }

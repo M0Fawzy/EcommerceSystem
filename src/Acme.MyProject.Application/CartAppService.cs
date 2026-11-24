@@ -17,7 +17,7 @@ using Volo.Abp.Users;
 
 namespace Acme.MyProject
 {
-    [Authorize]
+    
     public class CartAppService : ApplicationService, ICartAppService
     {
         private readonly IRepository<Cart,int> _CartRepository;
@@ -25,16 +25,89 @@ namespace Acme.MyProject
         private readonly IRepository<Order, int> _OrderRepository;
         private readonly IRepository<OrderProduct,int> _OrderProductRepository;
         private readonly IRepository<Inventory, int> _inventoryRepository;
+        private readonly ICartOwner _cartOwner;
 
-
-        public CartAppService( IRepository<Cart,int> CartRepository, IRepository<Order, int> OrderRepository, IRepository<OrderProduct,int> OrderProductRepository, IRepository<Inventory, int> inventoryRepository, StockMovementRecorder stockMovementRecorder)
+        public CartAppService( IRepository<Cart,int> CartRepository, IRepository<Order, int> OrderRepository, IRepository<OrderProduct,int> OrderProductRepository, IRepository<Inventory, int> inventoryRepository, StockMovementRecorder stockMovementRecorder , ICartOwner cartOwner)
         {
             _CartRepository=CartRepository;
             _OrderRepository = OrderRepository;
             _OrderProductRepository = OrderProductRepository;
             _inventoryRepository = inventoryRepository;
             _stockMovementRecorder = stockMovementRecorder;
+            _cartOwner = cartOwner;
         }
+        [Authorize]
+        public async Task MergeGuestCartAsync()
+        {
+            var guestId = _cartOwner.GetGuestId();
+            var userId = CurrentUser.Id;
+            if (guestId == null || userId == null)
+            {
+                return;
+            }
+
+            var queryable = await _CartRepository.GetQueryableAsync();
+            var rows = await queryable
+                .Where(c => c.UserId == guestId.Value || c.UserId == userId.Value)
+                .Include(c => c.Product).ThenInclude(p => p.Inventory)
+                .ToListAsync();
+
+            var mine = rows.Where(c => c.UserId == userId.Value).ToList();
+            var guest = rows.Where(c => c.UserId == guestId.Value).ToList();
+
+            var toUpdate = new List<Cart>();
+            var toDelete = new List<Cart>();
+
+            foreach (var g in guest)
+            {
+                if (g.OfferId != null)
+                {
+                    // bundle: keep the user's copy if they already have it, otherwise move all its rows over
+                    if (mine.Any(m => m.OfferId == g.OfferId))
+                    {
+                        toDelete.Add(g);
+                    }
+                    else
+                    {
+                        g.UserId = userId.Value;
+                        toUpdate.Add(g);
+                    }
+                    continue;
+                }
+
+                var stock = g.Product.Inventory?.CurrentStock ?? 0;
+                var existing = mine.FirstOrDefault(m => m.ProductId == g.ProductId && m.OfferId == null);
+                if (existing != null)
+                {
+                    // same product in both carts: add quantities, capped at stock, never below what the user had
+                    existing.Quantity = Math.Max(existing.Quantity, Math.Min(existing.Quantity + g.Quantity, stock));
+                    toUpdate.Add(existing);
+                    toDelete.Add(g);
+                }
+                else if (stock <= 0)
+                {
+                    toDelete.Add(g);
+                }
+                else
+                {
+                    g.Quantity = Math.Min(g.Quantity, stock);
+                    g.UserId = userId.Value;
+                    toUpdate.Add(g);
+                }
+            }
+
+            if (toUpdate.Any())
+            {
+                await _CartRepository.UpdateManyAsync(toUpdate.Distinct().ToList(), autoSave: true);
+            }
+            if (toDelete.Any())
+            {
+                await _CartRepository.DeleteManyAsync(toDelete, autoSave: true);
+            }
+            _cartOwner.ClearGuestId();
+        }
+
+        [Authorize]
         public async Task Checkout(string Name, string Address, string Payment, string MapLink, string PhoneNumber)
         {
             var uid = CurrentUser.Id;
@@ -93,10 +166,10 @@ namespace Acme.MyProject
             }
             
         }
-
+        [AllowAnonymous]
         public async Task<CartDto> GetAsync(int id)
         {
-            var uid=CurrentUser.Id;
+            var uid = _cartOwner.GetOwnerId() ?? Guid.Empty;
             var queryable = await _CartRepository.GetQueryableAsync();
             var cart = await queryable.Where(i => i.UserId == uid).Include(c => c.Product).Include(c => c.Offer).FirstOrDefaultAsync(p=>p.ProductId==id);
             if (cart == null)
@@ -105,9 +178,10 @@ namespace Acme.MyProject
             }
             return ObjectMapper.Map<Cart, CartDto>(cart);
         }
+        [AllowAnonymous]
         public async Task DeleteAsync(int id)
         {
-            var uid = CurrentUser.Id;
+            var uid = _cartOwner.GetOwnerId() ?? Guid.Empty;
             var queryable = await _CartRepository.GetQueryableAsync();
             var cart = await queryable.Where(i => i.UserId == uid).FirstOrDefaultAsync(p => p.Id == id);
             if (cart == null)
@@ -127,9 +201,10 @@ namespace Acme.MyProject
             }
 
         }
+        [AllowAnonymous]
         public async Task<List<CartDto>> GetListAsync()
         {
-            var uid = CurrentUser.Id;
+            var uid = _cartOwner.GetOwnerId() ?? Guid.Empty;
             var queryable = await _CartRepository.GetQueryableAsync();
             var carts = await queryable
                 .Where(i => i.UserId == uid)
