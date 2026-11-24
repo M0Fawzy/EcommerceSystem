@@ -1,5 +1,8 @@
 ﻿@page
 @model Acme.MyProject.Web.Pages.WarehouseModel
+@using Microsoft.AspNetCore.Mvc.Localization
+@using Acme.MyProject.Localization
+@inject IHtmlLocalizer<MyProjectResource> L
 @{
     ViewData["Title"] = "Warehouses";
 }
@@ -8,7 +11,7 @@
 {
     <div class="alert alert-danger">@Model.Error</div>
 }
-
+<h1>@L["Menu:Warehouses"]</h1>
 <form method="post" asp-page-handler="Create" class="row g-2 mb-3">
     <div class="col-md-4">
         <input name="name" class="form-control" placeholder="Warehouse name" required

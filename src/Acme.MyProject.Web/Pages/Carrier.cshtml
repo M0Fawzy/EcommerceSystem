@@ -1,5 +1,8 @@
 ﻿@page
 @model Acme.MyProject.Web.Pages.CarrierModel
+@using Microsoft.AspNetCore.Mvc.Localization
+@using Acme.MyProject.Localization
+@inject IHtmlLocalizer<MyProjectResource> L
 @{
     ViewData["Title"] = "Carriers";
 }
@@ -8,7 +11,7 @@
 {
     <div class="alert alert-danger">@Model.Error</div>
 }
-
+<h1>@L["Menu:Carriers"]</h1>
 <form method="post" asp-page-handler="Create" class="row g-2 mb-3">
     <div class="col-md-3">
         <input name="name" class="form-control" placeholder="Carrier name" required

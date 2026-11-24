@@ -1,11 +1,14 @@
 ﻿@page
 @model Acme.MyProject.Web.Pages.OfferModel
+@using Microsoft.AspNetCore.Mvc.Localization
+@using Acme.MyProject.Localization
+@inject IHtmlLocalizer<MyProjectResource> L
 @{
     ViewData["Title"] = "Offers";
 }
 
 @Html.AntiForgeryToken()
-
+<h1>@L["Menu:Offers"]</h1>
 <button type="button" style="border-radius:20px" class="btn btn-brand-outline" data-bs-toggle="modal" data-bs-target="#createModal">
     <i class="bi bi-plus"></i> Add Offer
 </button>

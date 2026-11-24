@@ -1,11 +1,14 @@
 ﻿@page
 @using static Acme.MyProject.ProductImageConsts
 @model Acme.MyProject.Web.Pages.Products.ProductModel
+@using Microsoft.AspNetCore.Mvc.Localization
+@using Acme.MyProject.Localization
+@inject IHtmlLocalizer<MyProjectResource> L
 @{
     ViewData["Title"] = "Products";
 }
 
-<h1></h1>
+<h1>@L["Menu:Products"]</h1>
 
 @Html.AntiForgeryToken()
 

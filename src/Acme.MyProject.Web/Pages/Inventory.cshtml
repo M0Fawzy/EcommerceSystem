@@ -1,5 +1,8 @@
 ﻿@page
 @model Acme.MyProject.Web.Pages.InventoryModel
+@using Microsoft.AspNetCore.Mvc.Localization
+@using Acme.MyProject.Localization
+@inject IHtmlLocalizer<MyProjectResource> L
 @{
     ViewData["Title"] = "Inventory";
 }
@@ -7,6 +10,7 @@
 {
     <div class="alert alert-danger">@Model.Error</div>
 }
+<h1>@L["Menu:Inventory"]</h1>
 <button type="button" class="btn btn-brand mb-3" data-bs-toggle="modal" data-bs-target="#restockManyModal">Restock many</button>
 
 <div class="modal fade" id="restockManyModal" tabindex="-1">

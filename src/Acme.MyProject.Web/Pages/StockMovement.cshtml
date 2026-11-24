@@ -1,10 +1,13 @@
 ﻿@page
 @using static Acme.MyProject.Entities.Enum
 @model Acme.MyProject.Web.Pages.StockMovementModel
+@using Microsoft.AspNetCore.Mvc.Localization
+@using Acme.MyProject.Localization
+@inject IHtmlLocalizer<MyProjectResource> L
 @{
     ViewData["Title"] = "Stock Movements";
 }
-
+<h1>@L["Menu:StockMovements"]</h1>
 <form method="get" class="row g-2 mb-3">
     <div class="col-md-4">
         <select name="productId" asp-items="Model.ProductList" class="form-select" aria-label="Product">
