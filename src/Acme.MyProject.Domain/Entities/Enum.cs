@@ -30,5 +30,12 @@ namespace Acme.MyProject.Entities
             WrongItem
         }
         public enum ReturnStatus { Pending, Accepted, Rejected }
+
+        public enum WalletTransactionType
+        {
+            Refund,
+            Payment,
+            Reversal
+        }
     }
 }

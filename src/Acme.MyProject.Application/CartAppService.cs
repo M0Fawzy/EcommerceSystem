@@ -22,18 +22,20 @@ namespace Acme.MyProject
     {
         private readonly IRepository<Cart,int> _CartRepository;
         private readonly StockMovementRecorder _stockMovementRecorder;
+        private readonly WalletRecorder _walletRecorder;
         private readonly IRepository<Order, int> _OrderRepository;
         private readonly IRepository<OrderProduct,int> _OrderProductRepository;
         private readonly IRepository<Inventory, int> _inventoryRepository;
         private readonly ICartOwner _cartOwner;
 
-        public CartAppService( IRepository<Cart,int> CartRepository, IRepository<Order, int> OrderRepository, IRepository<OrderProduct,int> OrderProductRepository, IRepository<Inventory, int> inventoryRepository, StockMovementRecorder stockMovementRecorder , ICartOwner cartOwner)
+        public CartAppService( IRepository<Cart,int> CartRepository, IRepository<Order, int> OrderRepository, IRepository<OrderProduct,int> OrderProductRepository, IRepository<Inventory, int> inventoryRepository, StockMovementRecorder stockMovementRecorder, WalletRecorder walletRecorder , ICartOwner cartOwner)
         {
             _CartRepository=CartRepository;
             _OrderRepository = OrderRepository;
             _OrderProductRepository = OrderProductRepository;
             _inventoryRepository = inventoryRepository;
             _stockMovementRecorder = stockMovementRecorder;
+            _walletRecorder= walletRecorder;
             _cartOwner = cartOwner;
         }
         [Authorize]
@@ -112,59 +114,77 @@ namespace Acme.MyProject
         {
             var uid = CurrentUser.Id;
             var queryable = await _CartRepository.GetQueryableAsync();
-            var cart = await queryable.Where(i => i.UserId == uid).OrderBy(c => c.Id).Include(c => c.Product).ThenInclude(s=>s.Inventory).Include(c => c.Offer).ToListAsync();
+            var cart = await queryable.Where(i => i.UserId == uid).OrderBy(c => c.Id)
+                .Include(c => c.Product).ThenInclude(s => s.Inventory).Include(c => c.Offer).ToListAsync();
 
-            if (cart.Any())
-            {
-                var o = new Order
-                {
-                    Date = DateTime.Now,
-                    UserId = (Guid)uid,
-                    Name = Name,
-                    Address = Address,
-                    Payment = Payment,
-                    MapLink = MapLink,
-                    PhoneNumber = PhoneNumber,
-                    OrderStatus = Order.Status.Pending
-                };
-                foreach (var group in cart.GroupBy(c => c.ProductId))
-                {
-                    var product = group.First().Product;
-                    if (product.Inventory == null)
-                    {
-                        throw new UserFriendlyException(product.Name + " is Out of stock");
-                    }
-                    if (group.Sum(c => c.Quantity) > product.Inventory.CurrentStock)
-                    {
-                        throw new UserFriendlyException(product.Name + " has only " + product.Inventory.CurrentStock + " Left");
-                    }
-                }
-
-                await _OrderRepository.InsertAsync(o, autoSave: true);
-                var pricedOffers = new HashSet<int>();
-                foreach (var item in cart)
-                {
-                    int price = item.Product.Price;
-                    if (item.OfferId != null)
-                    {
-                        price = pricedOffers.Add(item.OfferId.Value) ? item.Offer.Price : 0;
-                    }
-                    await _OrderProductRepository.InsertAsync(new OrderProduct
-                        {
-                        price = price,
-                        quantity = item.Quantity,
-                        ProductId = item.ProductId,
-                        OfferId = item.OfferId,
-                        OrderId = o.Id
-                    }, autoSave: true);
-                }
-               await _CartRepository.DeleteManyAsync(cart,autoSave:true);
-            }
-            else
+            if (!cart.Any())
             {
                 throw new EntityNotFoundException(typeof(Cart));
             }
-            
+
+            foreach (var group in cart.GroupBy(c => c.ProductId))
+            {
+                var product = group.First().Product;
+                if (product.Inventory == null)
+                {
+                    throw new UserFriendlyException(product.Name + " is Out of stock");
+                }
+                if (group.Sum(c => c.Quantity) > product.Inventory.CurrentStock)
+                {
+                    throw new UserFriendlyException(product.Name + " has only " + product.Inventory.CurrentStock + " Left");
+                }
+            }
+
+            // price every row once, so the total and the saved order lines always agree
+            var pricedOffers = new HashSet<int>();
+            var lines = cart.Select(item =>
+            {
+                int price = item.Product.Price;
+                if (item.OfferId != null)
+                {
+                    price = pricedOffers.Add(item.OfferId.Value) ? item.Offer.Price : 0;
+                }
+                return new { Item = item, Price = price };
+            }).ToList();
+            var total = lines.Sum(l => l.Price * l.Item.Quantity);
+
+            var payWithWallet = Payment == "wallet";
+            if (payWithWallet && await _walletRecorder.GetBalanceAsync(uid.Value) < total)
+            {
+                throw new UserFriendlyException("Your wallet balance is not enough");
+            }
+
+            var o = new Order
+            {
+                Date = DateTime.Now,
+                UserId = (Guid)uid,
+                Name = Name,
+                Address = Address,
+                Payment = Payment,
+                MapLink = MapLink,
+                PhoneNumber = PhoneNumber,
+                OrderStatus = Order.Status.Pending
+            };
+            await _OrderRepository.InsertAsync(o, autoSave: true);
+
+            foreach (var line in lines)
+            {
+                await _OrderProductRepository.InsertAsync(new OrderProduct
+                {
+                    price = line.Price,
+                    quantity = line.Item.Quantity,
+                    ProductId = line.Item.ProductId,
+                    OfferId = line.Item.OfferId,
+                    OrderId = o.Id
+                }, autoSave: true);
+            }
+
+            if (payWithWallet && total > 0)
+            {
+                await _walletRecorder.DebitAsync(uid.Value, total, WalletTransactionType.Payment, o.Id);
+            }
+
+            await _CartRepository.DeleteManyAsync(cart, autoSave: true);
         }
         [AllowAnonymous]
         public async Task<CartDto> GetAsync(int id)

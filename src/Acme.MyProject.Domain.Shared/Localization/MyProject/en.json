@@ -97,6 +97,18 @@
     "Orders:ReturnReason:DamagedGoods": "Damaged goods",
     "Orders:ReturnReason:WrongItem": "Wrong item",
     "Orders:ReturnReason:Other": "Other",
+    "Menu:Wallet": "Wallet",
+    "Cart:Wallet": "Wallet",
+    "Wallet:Balance": "Balance",
+    "Wallet:Empty": "No transactions yet",
+    "Wallet:Date": "Date",
+    "Wallet:Type": "Type",
+    "Wallet:Amount": "Amount",
+    "Wallet:BalanceAfter": "Balance After Transaction",
+    "Wallet:Order": "Order",
+    "Wallet:Type:Refund": "Refund",
+    "Wallet:Type:Payment": "Payment",
+    "Wallet:Type:Reversal": "Reversal",
     "Menu:Warehouses": "Warehouses",
     "Menu:Carriers": "Carriers"
   }

@@ -56,6 +56,8 @@ public class MyProjectMenuContributor : IMenuContributor
             context.Menu.Items.Add(new ApplicationMenuItem(
                 "Orderclient", l["Menu:MyOrders"], "/Orderclient", icon: "fas fa-receipt"));
             context.Menu.Items.Add(new ApplicationMenuItem(
+                "Wallet", l["Menu:Wallet"], "/Wallet", icon: "fas fa-wallet"));
+            context.Menu.Items.Add(new ApplicationMenuItem(
                 "Shop", l["Menu:Shop"], "/Shop", icon: "fas fa-store"));
         }
 

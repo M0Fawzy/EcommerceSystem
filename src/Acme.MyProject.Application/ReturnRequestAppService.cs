@@ -25,14 +25,16 @@ namespace Acme.MyProject
 
         private readonly IRepository<Order, int> _orderRepository;
         private readonly StockMovementRecorder _stockMovementRecorder;
+        private readonly WalletRecorder _walletRecorder;
         private readonly IRepository<Carrier, int> _carrierRepository;
 
         public ReturnRequestAppService(IRepository<ReturnRequest, int> returnRepository,
-            IRepository<Order, int> orderRepository, StockMovementRecorder stockMovementRecorder, IRepository<Inventory, int> inventoryRepository, IRepository<StockMovement, int> stockMovementRepository, IRepository<Carrier, int> carrierRepository)
+            IRepository<Order, int> orderRepository, StockMovementRecorder stockMovementRecorder, WalletRecorder walletRecorder, IRepository<Inventory, int> inventoryRepository, IRepository<StockMovement, int> stockMovementRepository, IRepository<Carrier, int> carrierRepository)
         {
             _returnRepository = returnRepository;
             _orderRepository = orderRepository;
             _stockMovementRecorder = stockMovementRecorder;
+            _walletRecorder = walletRecorder;
             _InventoryRepository = inventoryRepository;
             _stockMovementRepository = stockMovementRepository;
             _carrierRepository = carrierRepository;
@@ -153,8 +155,17 @@ namespace Acme.MyProject
                     await _stockMovementRecorder.ApplyAsync(
                         inventory, movement.WarehouseId!.Value, -movement.Quantity, StockMovementType.Return, request.OrderId);
                 }
-            
 
+            // refund the whole order to the customer's wallet (damaged goods too, only the restock is skipped)
+            var orderQuery = await _orderRepository.GetQueryableAsync();
+            var refund = await orderQuery
+                .Where(o => o.Id == request.OrderId)
+                .SelectMany(o => o.OrderProducts)
+                .SumAsync(p => p.price * p.quantity);
+            if (refund > 0)
+            {
+                await _walletRecorder.CreditAsync(request.UserId, refund, WalletTransactionType.Refund, request.OrderId, request.Id);
+            }
             request.CarrierId = carrierId;
             request.Status = ReturnStatus.Accepted;
             await _returnRepository.UpdateAsync(request, autoSave: true);

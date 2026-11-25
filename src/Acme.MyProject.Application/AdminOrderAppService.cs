@@ -21,14 +21,17 @@ namespace Acme.MyProject
         private readonly IRepository<Order, int> _OrderRepository;
         private readonly IRepository<Inventory, int> _InventoryRepository;
         private readonly StockMovementRecorder _stockMovementRecorder;
+        private readonly WalletRecorder _walletRecorder;
         private readonly IRepository<Carrier, int> _carrierRepository;
 
-        public AdminOrderAppService(IRepository<Order, int> orderRepository, IRepository<Inventory, int> InventoryRepository, StockMovementRecorder stockMovementRecorder, IRepository<Carrier, int> carrierRepository)
+        public AdminOrderAppService(IRepository<Order, int> orderRepository, IRepository<Inventory, int> InventoryRepository, StockMovementRecorder stockMovementRecorder, WalletRecorder walletRecorder,IRepository<Carrier, int> carrierRepository)
         {
             _OrderRepository = orderRepository;
             _InventoryRepository = InventoryRepository;
             _stockMovementRecorder = stockMovementRecorder;
+            _walletRecorder = walletRecorder;
             _carrierRepository = carrierRepository;
+            
         }
 
 
@@ -98,12 +101,28 @@ namespace Acme.MyProject
 
         public async Task RejectAsync(int id)
         {
-            var order = await _OrderRepository.GetAsync(id);
-            if (order.OrderStatus == Order.Status.Pending)
+            var queryable = await _OrderRepository.GetQueryableAsync();
+            var order = await queryable.Include(o => o.OrderProducts).FirstOrDefaultAsync(o => o.Id == id);
+            if (order == null)
             {
-                order.OrderStatus = Order.Status.Rejected;   // nothing was subtracted, so nothing is added back
-                await _OrderRepository.UpdateAsync(order, autoSave: true);
+                throw new EntityNotFoundException(typeof(Order), id);
             }
+            if (order.OrderStatus != Order.Status.Pending)
+            {
+                return;
+            }
+
+            if (order.Payment == "wallet")
+            {
+                var total = order.OrderProducts.Sum(p => p.price * p.quantity);
+                if (total > 0)
+                {
+                    await _walletRecorder.CreditAsync(order.UserId, total, WalletTransactionType.Reversal, order.Id);
+                }
+            }
+
+            order.OrderStatus = Order.Status.Rejected;
+            await _OrderRepository.UpdateAsync(order, autoSave: true);
         }
     }
 }

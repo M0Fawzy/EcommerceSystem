@@ -1,0 +1,41 @@
+﻿@page
+@model Acme.MyProject.Web.Pages.WalletModel
+@using Microsoft.AspNetCore.Mvc.Localization
+@using Acme.MyProject.Localization
+@inject IHtmlLocalizer<MyProjectResource> L
+@{
+    ViewData["Title"] = L["Menu:Wallet"].Value;
+}
+
+<h4>@L["Wallet:Balance"]: @Model.Wallet.Balance @L["Shop:Currency"]</h4>
+
+@if (!Model.Wallet.Transactions.Any())
+{
+    <p class="text-muted mt-3">@L["Wallet:Empty"]</p>
+}
+else
+{
+    <table class="table mt-3">
+        <thead>
+            <tr>
+                <th>@L["Wallet:Date"]</th>
+                <th>@L["Wallet:Type"]</th>
+                <th>@L["Wallet:Amount"]</th>
+                <th>@L["Wallet:BalanceAfter"]</th>
+                <th>@L["Wallet:Order"]</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var t in Model.Wallet.Transactions)
+            {
+                <tr>
+                    <td>@t.Date.ToString("g")</td>
+                    <td>@L["Wallet:Type:" + t.Type]</td>
+                    <td>@t.Amount.ToString("+#;-#;0")</td>
+                    <td>@t.BalanceAfter</td>
+                    <td>@(t.OrderId != null ? "#" + t.OrderId : "")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}

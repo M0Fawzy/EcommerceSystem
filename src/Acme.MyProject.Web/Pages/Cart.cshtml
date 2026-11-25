@@ -99,6 +99,7 @@ else
                                 <option value="">@L["Cart:SelectPayment"]</option>
                                 <option value="visa">@L["Cart:Visa"]</option>
                                 <option value="cash on delivery">@L["Cart:CashOnDelivery"]</option>
+                                <option value="wallet" disabled="@(Model.WalletBalance < totalPrice)">@L["Cart:Wallet"] (@Model.WalletBalance)</option>
                             </select>
                         </div>
                         <div class="form-group">

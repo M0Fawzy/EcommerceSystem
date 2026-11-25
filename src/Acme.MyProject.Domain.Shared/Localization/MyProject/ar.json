@@ -96,6 +96,18 @@
     "Orders:ReturnReason:DamagedGoods": "بضاعة تالفة",
     "Orders:ReturnReason:WrongItem": "منتج خاطئ",
     "Orders:ReturnReason:Other": "أخرى",
+    "Menu:Wallet": "المحفظة",
+    "Cart:Wallet": "المحفظة",
+    "Wallet:Balance": "الرصيد",
+    "Wallet:Empty": "لا توجد معاملات بعد",
+    "Wallet:Date": "التاريخ",
+    "Wallet:Type": "النوع",
+    "Wallet:Amount": "المبلغ",
+    "Wallet:BalanceAfter": "الرصيد بعد العملية",
+    "Wallet:Order": "الطلب",
+    "Wallet:Type:Refund": "استرداد",
+    "Wallet:Type:Payment": "دفع",
+    "Wallet:Type:Reversal": "إرجاع بعد رفض الطلب",
     "Menu:Warehouses": "المخازن",
     "Menu:Carriers": "شركات الشحن"
   }

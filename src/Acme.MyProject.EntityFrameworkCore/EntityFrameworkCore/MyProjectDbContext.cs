@@ -47,6 +47,8 @@ public class MyProjectDbContext :
     public DbSet<ProductImage> ProductImages { get; set; }
     public DbSet<ProductFeedback> ProductFeedbacks { get; set; }
     public DbSet<Carrier> Carriers { get; set; }
+    public DbSet<Wallet> Wallets { get; set; }
+    public DbSet<WalletTransaction> WalletTransactions { get; set; }
     /* Notice: We only implemented IIdentityDbContext and ITenantManagementDbContext
      * and replaced them for this DbContext. This allows you to perform JOIN
      * queries for the entities of these modules over the repositories easily. You
@@ -265,6 +267,17 @@ public class MyProjectDbContext :
                 .HasForeignKey(o => o.CarrierId).OnDelete(DeleteBehavior.Restrict);
             entity.HasMany(c => c.ReturnRequests).WithOne(r => r.Carrier)
                 .HasForeignKey(r => r.CarrierId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<Wallet>(entity =>
+        {
+            entity.HasIndex(w => w.UserId).IsUnique();
+        });
+
+        builder.Entity<WalletTransaction>(entity =>
+        {
+            entity.HasOne(t => t.Wallet).WithMany(w => w.Transactions)
+                .HasForeignKey(t => t.WalletId).OnDelete(DeleteBehavior.Restrict);
         });
     }
 }
