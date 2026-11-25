@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -9,6 +10,7 @@ using Volo.Abp.Uow;
 
 namespace Acme.MyProject.Web.Pages
 {
+    [Authorize(Roles = "admin")]
     public class QuestionModel : PageModel
     {
         private readonly IQuestionAppService _questionAppService;

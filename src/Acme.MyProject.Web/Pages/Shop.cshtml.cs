@@ -31,8 +31,14 @@ namespace Acme.MyProject.Web.Pages
         public List<ProductDto> search { get; set; }
         public List<SelectListItem> CategoryList { get; set; }
         public Dictionary<int, int> CartQuantities { get; set; } = new();
-        public async Task OnGetAsync(string searchString, int? filterString)
+
+        public async Task<IActionResult> OnGetAsync(string searchString, int? filterString)
         {
+            if (User.IsInRole("admin"))
+            {
+                return RedirectToPage("/Product");
+            }
+
             await PopulateCategoryListAsync(filterString);
 
             products = await _productAppService.GetListAsync();
@@ -41,6 +47,7 @@ namespace Acme.MyProject.Web.Pages
             CartQuantities = cart
                 .Where(c => c.OfferId == null)
                 .ToDictionary(c => c.ProductId, c => c.Quantity);
+            return Page();
         }
 
         private async Task PopulateCategoryListAsync(int? selectedId)
@@ -50,6 +57,10 @@ namespace Acme.MyProject.Web.Pages
         }
 
         public async Task <IActionResult> OnPostAddCartAsync(int id, int quantity) {
+            if (User.IsInRole("admin"))
+            {
+                return BadRequest(new { message = "Non Admins Only." });
+            }
             try
             {
                 
@@ -66,6 +77,10 @@ namespace Acme.MyProject.Web.Pages
         }
         public async Task<IActionResult> OnPostSetCartQuantityAsync(int id, int quantity)
         {
+            if (User.IsInRole("admin"))
+            {
+                return BadRequest(new { message = "Non Admins Only." });
+            }
             try
             {
 
@@ -83,6 +98,10 @@ namespace Acme.MyProject.Web.Pages
 
         public async Task<IActionResult> OnPostAddOfferCartAsync(int OfferId, int quantity)
         {
+            if (User.IsInRole("admin"))
+            {
+                return BadRequest(new { message = "Non Admins Only." });
+            }
             try
             {
 

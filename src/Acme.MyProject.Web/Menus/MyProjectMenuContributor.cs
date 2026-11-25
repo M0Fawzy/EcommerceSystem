@@ -33,8 +33,8 @@ public class MyProjectMenuContributor : IMenuContributor
                 "Category", l["Menu:Categories"], "/Category", icon: "fas fa-tags"));
             context.Menu.Items.Add(new ApplicationMenuItem(
                 "Orderadmin", l["Menu:Orders"], "/Orderadmin", icon: "fas fa-clipboard-list"));
-            context.Menu.Items.Add(new ApplicationMenuItem(
-                "Question", l["Menu:Questions"], "/Question", icon: "fas fa-question-circle"));
+            //context.Menu.Items.Add(new ApplicationMenuItem(
+            //    "Question", l["Menu:Questions"], "/Question", icon: "fas fa-question-circle"));
             context.Menu.Items.Add(new ApplicationMenuItem(
                 "Logs", l["Menu:Logs"], "/Logs", icon: "fas fa-history"));
             context.Menu.Items.Add(new ApplicationMenuItem(
@@ -54,12 +54,17 @@ public class MyProjectMenuContributor : IMenuContributor
         else
         {
             context.Menu.Items.Add(new ApplicationMenuItem(
+                "Shop", l["Menu:Shop"], "/Shop", icon: "fas fa-store"));
+        }
+         if((currentUser.IsAuthenticated && !currentUser.IsInRole("admin")))
+        {
+            context.Menu.Items.Add(new ApplicationMenuItem(
                 "Orderclient", l["Menu:MyOrders"], "/Orderclient", icon: "fas fa-receipt"));
             context.Menu.Items.Add(new ApplicationMenuItem(
                 "Wallet", l["Menu:Wallet"], "/Wallet", icon: "fas fa-wallet"));
-            context.Menu.Items.Add(new ApplicationMenuItem(
-                "Shop", l["Menu:Shop"], "/Shop", icon: "fas fa-store"));
+            
         }
+        
 
         if (MultiTenancyConsts.IsEnabled)
         {

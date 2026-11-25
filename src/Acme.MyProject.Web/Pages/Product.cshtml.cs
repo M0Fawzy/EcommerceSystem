@@ -15,7 +15,7 @@ using Volo.Abp.Uow;
 
 namespace Acme.MyProject.Web.Pages.Products
 {
-    [Authorize]
+    [Authorize(Roles = "admin")]
     public class ProductModel : PageModel
     {
         private readonly IProductAppService _productAppService;

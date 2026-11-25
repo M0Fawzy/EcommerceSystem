@@ -1,0 +1,7 @@
+﻿@using Microsoft.AspNetCore.Mvc.Localization
+@using Acme.MyProject.Localization
+@inject IHtmlLocalizer<MyProjectResource> L
+
+<a class="nav-link" href="/Account/Login?returnUrl=/Shop">
+    <i class="fas fa-sign-in-alt"></i> @L["Menu:Login"]
+</a>

@@ -14,6 +14,7 @@ using Volo.Abp.Uow;
 
 namespace Acme.MyProject.Web.Pages
 {
+    [Authorize(Roles = "admin")]
     public class OrderadminModel : PageModel
     {
         private readonly IAdminOrderAppService _AdminorderAppService;

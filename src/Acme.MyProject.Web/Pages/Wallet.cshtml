@@ -6,7 +6,7 @@
 @{
     ViewData["Title"] = L["Menu:Wallet"].Value;
 }
-
+<h1>@L["Menu:Wallet"]</h1>
 <h4>@L["Wallet:Balance"]: @Model.Wallet.Balance @L["Shop:Currency"]</h4>
 
 @if (!Model.Wallet.Transactions.Any())
