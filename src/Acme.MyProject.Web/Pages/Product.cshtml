@@ -7,14 +7,17 @@
 @{
     ViewData["Title"] = "Products";
 }
-
-<h1>@L["Menu:Products"]</h1>
-
 @Html.AntiForgeryToken()
-
+<div style="display:flex;gap:900px;">
+<h1>@L["Menu:Products"]
+</h1>
 <button type="button" style="border-radius:20px" class="btn btn-brand-outline" data-bs-toggle="modal" data-bs-target="#createModal">
     <i class="bi bi-plus"></i> Add Product
 </button>
+</div>
+
+
+
 
 <div class="row mt-3">
     <div class="col-md-8">
