@@ -3,10 +3,14 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.Mvc.Rendering;
+using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Volo.Abp;
+using Acme.MyProject.Web;
+using Volo.Abp.Application.Dtos;
 
 namespace Acme.MyProject.Web.Pages
 {
@@ -24,17 +28,28 @@ namespace Acme.MyProject.Web.Pages
             _stockMovementAppService = stockMovementAppService;
         }
 
-        public List<InventoryDto> Inventories { get; set; }
+        
+        public List<InventoryDto> AllProducts { get; set; }
         public List<SelectListItem> WarehouseList { get; set; }
         [TempData] public string? Error { get; set; }
-
+        
         public async Task OnGetAsync()
         {
-            Inventories = await _inventoryAppService.GetListAsync();
+            AllProducts = await _inventoryAppService.GetAllForRestockAsync();
             var warehouses = await _warehouseAppService.GetListAsync();
             WarehouseList = warehouses.Select(w => new SelectListItem { Text = w.Name, Value = w.Id.ToString() }).ToList();
         }
-
+        public async Task<IActionResult> OnGetDataAsync(string? searchString, int pagenumber = 1, int pagesize = 10)
+        {
+            var (page, size) = PagedJson.Normalize(pagenumber, pagesize);
+            var result = await _inventoryAppService.GetListAsync(new GetInventoryListDto
+            {
+                SearchString = searchString,
+                SkipCount = (page - 1) * size,
+                MaxResultCount = size
+            });
+            return PagedJson.Create(result.Items, result.TotalCount, page, size);
+        }
         public async Task<IActionResult> OnGetHistoryAsync(int productId)
         {
             var result = await _stockMovementAppService.GetListAsync(new GetStockMovementListDto

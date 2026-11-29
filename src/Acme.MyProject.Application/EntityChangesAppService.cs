@@ -10,11 +10,12 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Xml.Linq;
 using Volo.Abp;
+using Volo.Abp.Application.Dtos;
 using Volo.Abp.Application.Services;
+using Volo.Abp.AuditLogging;
 using Volo.Abp.Domain.Entities;
 using Volo.Abp.Domain.Repositories;
 using Volo.Abp.Users;
-using Volo.Abp.AuditLogging;
 
 namespace Acme.MyProject
 {
@@ -36,14 +37,15 @@ namespace Acme.MyProject
             return ObjectMapper.Map<EntityChange, EntityChangesDto>(log);
         }
 
-        public async Task<List<EntityChangesDto>> GetListAsync()
+        public async Task<PagedResultDto<EntityChangesDto>> GetListAsync(PagedAndSortedResultRequestDto input)
         {
+            var total = await _auditLogRepository.GetEntityChangeCountAsync();
             var logs = await _auditLogRepository.GetEntityChangeListAsync(
-    sorting: "ChangeTime desc",
-    maxResultCount: 100,
-    includeDetails: true);
-
-            return ObjectMapper.Map<List<EntityChange>, List<EntityChangesDto>>(logs);
+                sorting: "ChangeTime desc",
+                maxResultCount: input.MaxResultCount,
+                skipCount: input.SkipCount,
+                includeDetails: false);
+            return new PagedResultDto<EntityChangesDto>(total, ObjectMapper.Map<List<EntityChange>, List<EntityChangesDto>>(logs));
         }
     }
 }

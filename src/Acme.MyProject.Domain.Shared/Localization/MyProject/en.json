@@ -18,6 +18,8 @@
     "Shop:SaveChanges": "Save changes",
     "Shop:Currency": "EGP",
     "Shop:SomethingWentWrong": "Something went wrong",
+    "Shop:AllProducts": "All Products",
+    "Shop:AllOf": "All {0}",
     "Cart:Cart": "Cart",
     "Cart:Name": "Name",
     "Cart:Offer": "Offer",

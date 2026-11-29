@@ -7,11 +7,11 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using Volo.Abp;
+using Volo.Abp.Application.Dtos;
 using Volo.Abp.Application.Services;
 using Volo.Abp.Domain.Entities;
-using static Acme.MyProject.Entities.Enum;
-
 using Volo.Abp.Domain.Repositories;
+using static Acme.MyProject.Entities.Enum;
 
 namespace Acme.MyProject
 {
@@ -48,13 +48,19 @@ namespace Acme.MyProject
             return ObjectMapper.Map<Order, OrderDto>(order);
         }
 
-        public async Task<List<OrderDto>> GetListAsync()
+        public async Task<PagedResultDto<OrderDto>> GetListAsync(PagedAndSortedResultRequestDto input)
         {
-            var queryable= await _OrderRepository.GetQueryableAsync();
-            var orders = await queryable.Include(o => o.Carrier).Include(o => o.OrderProducts).ThenInclude(p => p.Product).ThenInclude(i => i.Inventory).Include(o => o.OrderProducts).ThenInclude(p => p.Offer)
+            var queryable = await _OrderRepository.GetQueryableAsync();
+            var total = await queryable.CountAsync();
+            var orders = await queryable
+                .Include(o => o.Carrier)
+                .Include(o => o.OrderProducts).ThenInclude(p => p.Product)
+                .Include(o => o.OrderProducts).ThenInclude(p => p.Offer)
                 .OrderBy(o => o.OrderStatus == Order.Status.Pending ? 0 : 1)
-                .ThenBy(o => o.Date).ToListAsync();
-            return ObjectMapper.Map<List<Order>, List<OrderDto>>(orders);
+                .ThenBy(o => o.Date).ThenBy(o => o.Id)      // Id makes the order stable between pages
+                .Skip(input.SkipCount).Take(input.MaxResultCount)
+                .ToListAsync();
+            return new PagedResultDto<OrderDto>(total, ObjectMapper.Map<List<Order>, List<OrderDto>>(orders));
         }
         public async Task AcceptAsync(int id, int carrierId)
         {

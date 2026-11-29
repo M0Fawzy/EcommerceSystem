@@ -2,12 +2,13 @@
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using Volo.Abp.Application.Dtos;
 using Volo.Abp.Application.Services;
 using Volo.Abp.Domain.Entities;
 using Volo.Abp.Domain.Repositories;
-using System.Linq;
 
 namespace Acme.MyProject
 {
@@ -35,13 +36,19 @@ namespace Acme.MyProject
                 throw new EntityNotFoundException(typeof(Order), id);
         }
 
-        public async Task <List<OrderDto>> GetListAsync()
+        public async Task<PagedResultDto<OrderDto>> GetListAsync(PagedAndSortedResultRequestDto input)
         {
             var uid = CurrentUser.Id;
-
             var queryable = await _orderRepository.GetQueryableAsync();
-            var orders = await queryable.Where(o => o.UserId == uid).Include(o => o.OrderProducts).ThenInclude(p => p.Product).Include(o => o.OrderProducts).ThenInclude(p => p.Offer).ToListAsync();
-            return ObjectMapper.Map<List<Order>, List<OrderDto>>(orders);
+            var mine = queryable.Where(o => o.UserId == uid);
+            var total = await mine.CountAsync();
+            var orders = await mine
+                .Include(o => o.OrderProducts).ThenInclude(p => p.Product)
+                .Include(o => o.OrderProducts).ThenInclude(p => p.Offer)
+                .OrderByDescending(o => o.Date).ThenByDescending(o => o.Id)
+                .Skip(input.SkipCount).Take(input.MaxResultCount)
+                .ToListAsync();
+            return new PagedResultDto<OrderDto>(total, ObjectMapper.Map<List<Order>, List<OrderDto>>(orders));
         }
     }
 }

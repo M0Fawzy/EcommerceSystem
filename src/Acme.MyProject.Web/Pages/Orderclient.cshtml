@@ -14,14 +14,10 @@
     <div class="alert alert-danger">@Model.Error</div>
 }
 <h1>@L["Menu:Orders"]</h1>
-@if (!Model.Orders.Any())
-{
-    <p class="text-muted mt-3">@L["Orders:Empty"]</p>
-}
-else
-{
+
+
     <table class="table mt-3">
-        <thead>
+    <thead style="background-color:#eef2ff">
             <tr>
                 <th>@L["Orders:Date"]</th>
                 <th>@L["Orders:Name"]</th>
@@ -35,74 +31,10 @@ else
                 <th>@L["Orders:Status"]</th>
             </tr>
         </thead>
-        <tbody>
-            @foreach (var item in Model.Orders)
-            {
-                var lines = item.ProductInfo ?? new List<OrderProductDto>();
-                     var hasReturn = Model.Returns.TryGetValue(item.Id, out var returnStatus); 
-                <tr>
-                    <td>@item.Date.ToString("g")</td>
-                    <td>@item.Name</td>
-                    <td>@item.PhoneNumber</td>
-                    <td>@item.Address</td>
-                    <td>@item.MapLink</td>
-                    <td>@item.Payment</td>
-                    <td>
-                        @foreach (var k in lines)
-                        {
-                            @k.ProductName
-                            @if (k.OfferName != null)
-                            {
-                                <small class="text-muted">(@L["Orders:BundleLabel", k.OfferName])</small>
-                            }
-                            <br />
-                        }
-                    </td>
-                    <td>
-                        @foreach (var k in lines)
-                        {
-                            @k.Quantity
-                            <br />
-                        }
-                    </td>
-                    <td>
-                        @foreach (var k in lines)
-                        {
-                            if (k.OfferName != null && k.Price == 0)
-                            {
-                                <span class="text-muted">@L["Orders:Included"]</span>
-                            }
-                            else
-                            {
-                                @k.Price
-                            }
-                            <br />
-                        }
-                    </td>
-                    
-                    <td>
-                        <span class="status-@item.OrderStatus.ToString().ToLower()">@L["Orders:Status:" + item.OrderStatus]</span>
-                        @if (item.OrderStatus == Order.Status.Accepted)
-                        {
-                            if (hasReturn)
-                            {
-                                <br /><small class="text-muted">@L["Orders:ReturnStatus:" + returnStatus]</small>
-                            }
-                            @if (!hasReturn || returnStatus == ReturnStatus.Rejected)
-                            {
-                                <button type="button" class="btn btn-brand-outline btn-sm mt-1"
-                                        data-bs-toggle="modal" data-bs-target="#returnModal"
-                                        data-orderid="@item.Id" onclick="setReturnOrder(this)">
-                                    @L["Orders:Return"]
-                                </button>
-                            }
-                        }
-                    </td>
-                </tr>
-            }
-        </tbody>
+    <tbody id="orderRows"></tbody>
     </table>
-}
+<div id="orderPager" class="pager"></div>
+
 <div class="modal fade" id="returnModal" tabindex="-1">
     <div class="modal-dialog">
         <div class="modal-content">
@@ -139,6 +71,10 @@ else
 
 
 <style>
+    .table thead th {
+        font-weight: bold;
+    }
+
     .status-pending {
         background-color: var(--c-accent);
         color: #fff;
@@ -162,6 +98,39 @@ else
 </style>
 
 @section Scripts {
+    <script src="~/js/pager.js" asp-append-version="true"></script>
+    <script>
+        var orderPager = createPager({
+            url: '?handler=Data', tbody: 'orderRows', pager: 'orderPager', colspan: 10,
+            empty: @Json.Serialize(L["Orders:Empty"].Value),
+            renderRow: function (o) {
+                var e = pagerUi.el, td = pagerUi.td;
+                var products = e('td'), qty = e('td'), price = e('td');
+                o.lines.forEach(function (l) {
+                    products.appendChild(document.createTextNode(l.product));
+                    if (l.offer) products.appendChild(e('small', { class: 'text-muted', text: ' (' + l.offer + ')' }));
+                    products.appendChild(e('br'));
+                    qty.appendChild(document.createTextNode(l.quantity)); qty.appendChild(e('br'));
+                    price.appendChild(l.included
+                        ? e('span', { class: 'text-muted', text: l.price })
+                        : document.createTextNode(l.price));
+                    price.appendChild(e('br'));
+                });
+                var status = e('td', null, e('span', { class: 'status-' + o.statusKey, text: o.status }));
+                if (o.returnText) status.appendChild(e('div', null, e('small', { class: 'text-muted', text: o.returnText })));
+                if (o.canReturn) {
+                    status.appendChild(e('button', {
+                        type: 'button', class: 'btn btn-brand-outline btn-sm mt-1',
+                        'data-bs-toggle': 'modal', 'data-bs-target': '#returnModal', 'data-orderid': o.id,
+                        onclick: function () { setReturnOrder(this); }, text: o.returnLabel
+                    }));
+                }
+                return e('tr', null, td(o.date), td(o.name), td(o.phoneNumber), td(o.address), td(o.mapLink),
+                    td(o.payment), products, qty, price, status);
+            }
+        });
+        orderPager.load(1);
+    </script>
     <script>
         function setReturnOrder(btn) {
             document.getElementById("returnOrderId").value = btn.dataset.orderid;

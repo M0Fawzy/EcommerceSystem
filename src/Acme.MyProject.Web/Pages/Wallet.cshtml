@@ -6,36 +6,43 @@
 @{
     ViewData["Title"] = L["Menu:Wallet"].Value;
 }
-<h1>@L["Menu:Wallet"]</h1>
-<h4>@L["Wallet:Balance"]: @Model.Wallet.Balance @L["Shop:Currency"]</h4>
 
-@if (!Model.Wallet.Transactions.Any())
-{
-    <p class="text-muted mt-3">@L["Wallet:Empty"]</p>
-}
-else
-{
-    <table class="table mt-3">
-        <thead>
-            <tr>
-                <th>@L["Wallet:Date"]</th>
-                <th>@L["Wallet:Type"]</th>
-                <th>@L["Wallet:Amount"]</th>
-                <th>@L["Wallet:BalanceAfter"]</th>
-                <th>@L["Wallet:Order"]</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (var t in Model.Wallet.Transactions)
-            {
-                <tr>
-                    <td>@t.Date.ToString("g")</td>
-                    <td>@L["Wallet:Type:" + t.Type]</td>
-                    <td>@t.Amount.ToString("+#;-#;0")</td>
-                    <td>@t.BalanceAfter</td>
-                    <td>@(t.OrderId != null ? "#" + t.OrderId : "")</td>
-                </tr>
+<h4>@L["Wallet:Balance"]: @Model.Balance @L["Shop:Currency"]</h4>
+
+<table class="table mt-3">
+    <thead>
+        <tr>
+            <th>@L["Wallet:Date"]</th>
+            <th>@L["Wallet:Type"]</th>
+            <th>@L["Wallet:Amount"]</th>
+            <th>@L["Wallet:BalanceAfter"]</th>
+            <th>@L["Wallet:Order"]</th>
+        </tr>
+    </thead>
+    <tbody id="walletRows"></tbody>
+</table>
+<div id="walletPager" class="pager"></div>
+
+<style>
+    .table thead {
+        --bs-table-bg: #eef2ff;
+    }
+
+        .table thead th {
+            font-weight: bold;
+        }
+</style>
+@section Scripts {
+    <script src="~/js/pager.js" asp-append-version="true"></script>
+    <script>
+        createPager({
+            url: '?handler=Data', tbody: 'walletRows', pager: 'walletPager', colspan: 5,
+            empty: @Json.Serialize(L["Wallet:Empty"].Value),
+            renderRow: function (t) {
+                var td = pagerUi.td;
+                return pagerUi.el('tr', null, td(t.date), td(t.type), td(t.amount), td(t.balanceAfter),
+                    td(t.orderId ? '#' + t.orderId : ''));
             }
-        </tbody>
-    </table>
+        }).load(1);
+    </script>
 }

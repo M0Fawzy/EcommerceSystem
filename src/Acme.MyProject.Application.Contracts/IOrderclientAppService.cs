@@ -9,7 +9,7 @@ namespace Acme.MyProject
 {
     public interface IOrderclientAppService:IApplicationService
     {
-        Task<List<OrderDto>> GetListAsync();
+        Task<PagedResultDto<OrderDto>> GetListAsync(PagedAndSortedResultRequestDto input);
         Task<OrderDto> GetAsync(int id);
     }
 }

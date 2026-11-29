@@ -7,51 +7,29 @@
     ViewData["Title"] = "Logs";
 }
 <h1>@L["Menu:Logs"]</h1>
+
 <table class="table mt-3">
-    <thead>
-        <tr>
-            <th>
-                Username
-            </th>
-            <th>
-                ExecutionTime
-            </th>
-
-            <th>
-                HttpMethod
-            </th>
-            <th>
-                Url
-            </th>
-            <th>
-                HttpStatusCode
-            </th>
-            <th>
-
-            </th>
-        </tr>
+    <thead style="background-color:#eef2ff">
+        <tr><th>Username</th><th>ExecutionTime</th><th>HttpMethod</th><th>Url</th><th>HttpStatusCode</th><th></th></tr>
     </thead>
-    <tbody>
-        @foreach (var item in Model.Logs)
-        {
-            <tr>
-                <td>
-                    @Html.DisplayFor(model => item.Username)
-                </td>
-                <td>
-                    @Html.DisplayFor(model => item.ExecutionTime)
-                </td>
-                <td>
-                    @Html.DisplayFor(model => item.HttpMethod)
-                </td>
-                <td>
-                    @Html.DisplayFor(model => item.Url)
-                </td>
-                <td>
-                    @Html.DisplayFor(model => item.HttpStatusCode)
-                </td>
-                <td><a asp-page="/LogsDetails" asp-route-id="@item.Id" class="btn btn-brand btn-sm">Details</a></td>
-            </tr>
-        }
-    </tbody>
+    <tbody id="logRows"></tbody>
 </table>
+<div id="logPager" class="pager"></div>
+<style>
+    .table thead th {
+        font-weight: bold;
+    }
+</style>
+@section Scripts {
+    <script src="~/js/pager.js" asp-append-version="true"></script>
+    <script>
+        createPager({
+            url: '?handler=Data', tbody: 'logRows', pager: 'logPager', colspan: 6, empty: 'No logs',
+            renderRow: function (l) {
+                var e = pagerUi.el, td = pagerUi.td;
+                return e('tr', null, td(l.username), td(l.executionTime), td(l.httpMethod), td(l.url), td(l.httpStatusCode),
+                    e('td', null, e('a', { href: '/LogsDetails/' + l.id, class: 'btn btn-brand btn-sm', text: 'Details' })));
+            }
+        }).load(1);
+    </script>
+}

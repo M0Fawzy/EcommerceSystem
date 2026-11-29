@@ -28,13 +28,14 @@
                     <label>Warehouse</label>
                     <select name="warehouseId" asp-items="Model.WarehouseList" class="form-select" required></select>
                 </div>
+                <input id="restockSearch" class="form-control mb-2" placeholder="Search products" />
                 <table class="table mb-0">
                     <thead><tr><th>Product</th><th>Current</th><th>Add</th></tr></thead>
-                    <tbody>
-                        @for (int i = 0; i < Model.Inventories.Count; i++)
+                    <tbody id="restockRows">
+                        @for (int i = 0; i < Model.AllProducts.Count; i++)
                         {
-                            var item = Model.Inventories[i];
-                            <tr>
+                            var item = Model.AllProducts[i];
+                            <tr data-name="@item.ProductName.ToLowerInvariant()">
                                 <td>@item.ProductName<input type="hidden" name="items[@i].ProductId" value="@item.ProductId" /></td>
                                 <td>@item.CurrentStock</td>
                                 <td><input name="items[@i].Amount" type="number" min="0" value="0" class="form-control" /></td>
@@ -50,8 +51,20 @@
         </form>
     </div>
 </div>
-<table class="table mt-3">
-    <thead>
+<div class="row mt-3">
+    <div class="col-md-8">
+        <form id="inventoryFilter">
+            <div class="input-group shop-search">
+                <input id="inventorySearch" class="form-control" type="search" placeholder="Search" />
+                <button class="btn btn-accent" type="submit" aria-label="Search">
+                    <i class="bi bi-search"></i>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+<table class="table mt-3 ">
+    <thead style="background-color:#eef2ff">
         <tr>
             <th>
                 ProductName
@@ -72,45 +85,7 @@
 
         </tr>
     </thead>
-    <tbody>
-        @foreach (var item in Model.Inventories)
-        {
-            <tr>
-                <td>
-                    @Html.DisplayFor(model => item.ProductName)
-                </td>
-                <td>
-                    @Html.DisplayFor(model => item.Stock)
-                </td>
-                <td>
-                    @Html.DisplayFor(model => item.CurrentStock)
-                </td>
-                <td>
-                    @foreach (var w in item.Warehouses)
-                    {
-                        <div>@w.WarehouseName: @w.Quantity</div>
-                    }
-                </td>
-                <td>
-                    @* <button data-productid="@item.ProductId" onclick="setProduct(this)" type="button" style="border-radius:20px" class="btn btn-brand-outline" data-bs-toggle="modal" data-bs-target="#createModal">
-                        <i class="bi bi-plus"></i> Restock
-                    </button> *@
-
-                    <button data-productid="@item.ProductId" onclick="setCountProduct(this)" type="button"
-                            style="border-radius:20px" class="btn btn-brand-outline"
-                            data-bs-toggle="modal" data-bs-target="#countModal">
-                        <i class="bi bi-clipboard-check"></i> Count
-                    </button>
-
-                    <button data-productid="@item.ProductId" onclick="setTransferProduct(this)" type="button"
-                            style="border-radius:20px" class="btn btn-brand-outline"
-                            data-bs-toggle="modal" data-bs-target="#transferModal">
-                        <i class="bi bi-arrow-left-right"></i> Transfer
-                    </button>
-                </td>
-            </tr>
-        }
-    </tbody>
+    <tbody id="inventoryRows"></tbody>
 </table>
 
 <div class="modal fade" id="createModal" tabindex="-1">
@@ -210,7 +185,57 @@
         </div>
     </div>
 </div>
+<div id="inventoryPager" class="pager"></div>
+<style>
+    .table thead th{
+        font-weight:bold;
+    }
+</style>
 @section Scripts {
+    <script src="~/js/pager.js" asp-append-version="true"></script>
+    <script>
+        // modal search: client-side, rows are only hidden, so typed amounts are still submitted
+        document.getElementById("restockSearch").addEventListener("input", function () {
+            var q = this.value.trim().toLowerCase();
+            document.querySelectorAll("#restockRows tr").forEach(function (tr) {
+                tr.hidden = q !== "" && tr.dataset.name.indexOf(q) === -1;
+            });
+        });
+
+        var inventoryPager = createPager({
+            url: '?handler=Data', tbody: 'inventoryRows', pager: 'inventoryPager',
+            colspan: 5, empty: 'No products found',
+            extra: function () {
+                return { searchString: document.getElementById('inventorySearch').value.trim() };
+            },
+            renderRow: function (i) {
+                var e = pagerUi.el, td = pagerUi.td;
+                var warehouses = e('td');
+                i.warehouses.forEach(function (w) {
+                    warehouses.appendChild(e('div', { text: w.warehouseName + ': ' + w.quantity }));
+                });
+                return e('tr', null,
+                    td(i.productName), td(i.stock), td(i.currentStock), warehouses,
+                    e('td', null,
+                        e('button', {
+                            type: 'button', style: 'border-radius:20px', class: 'btn btn-brand-outline',
+                            'data-productid': i.productId, 'data-bs-toggle': 'modal', 'data-bs-target': '#countModal',
+                            onclick: function () { setCountProduct(this); }
+                        }, e('i', { class: 'bi bi-clipboard-check' }), ' Count'),
+                        ' ',
+                        e('button', {
+                            type: 'button', style: 'border-radius:20px', class: 'btn btn-brand-outline',
+                            'data-productid': i.productId, 'data-bs-toggle': 'modal', 'data-bs-target': '#transferModal',
+                            onclick: function () { setTransferProduct(this); }
+                        }, e('i', { class: 'bi bi-arrow-left-right' }), ' Transfer')));
+            }
+        });
+        document.getElementById('inventoryFilter').addEventListener('submit', function (ev) {
+            ev.preventDefault();
+            inventoryPager.load(1);
+        });
+        inventoryPager.load(1);
+    </script>
     <script>
         function setProduct(btn) {
             document.getElementById("editId").value = btn.dataset.productid;

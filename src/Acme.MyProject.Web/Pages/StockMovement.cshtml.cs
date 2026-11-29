@@ -18,29 +18,21 @@ namespace Acme.MyProject.Web.Pages
         private readonly IAdminOrderAppService _AdminorderAppService;
         private readonly IWarehouseAppService _warehouseAppService;
         private readonly IStockMovementAppService _stockMovementAppService;
-        private readonly IProductAppService _productAppService;
+        private readonly IInventoryAppService _inventoryAppService;
 
-        public StockMovementModel(IAdminOrderAppService AdminorderAppService, IStockMovementAppService stockMovementAppService, IProductAppService productAppService, IWarehouseAppService warehouseAppService)
+        public StockMovementModel(IAdminOrderAppService AdminorderAppService, IStockMovementAppService stockMovementAppService,
+            IInventoryAppService inventoryAppService, IWarehouseAppService warehouseAppService)
         {
             _AdminorderAppService = AdminorderAppService;
-
             _stockMovementAppService = stockMovementAppService;
-            _productAppService = productAppService;
+            _inventoryAppService = inventoryAppService;
             _warehouseAppService = warehouseAppService;
         }
 
-        public PagedResultDto<StockMovementDto> Stocks { get; set; }
         public List<SelectListItem> ProductList { get; set; }
         public List<SelectListItem> TypeList { get; set; }
-        public int? SelectedProductId { get; set; }
-        public StockMovementType? SelectedType { get; set; }
         public List<SelectListItem> WarehouseList { get; set; }
-        public int? SelectedWarehouseId { get; set; }
 
-
-        public int CurrentPage { get; set; }
-        public int PageSize { get; set; }
-        public int TotalPages { get; set; }
 
 
         public async Task<IActionResult> OnGetOrderAsync(int id)
@@ -67,45 +59,39 @@ namespace Acme.MyProject.Web.Pages
                 })
             });
         }
-        public async Task OnGetAsync(StockMovementType? type, int? productId, int? warehouseId, int pagenumber = 1, int pagesize = 10)
+        public async Task OnGetAsync()
         {
-            SelectedProductId = productId;
-            SelectedType = type;
-            CurrentPage = pagenumber;
-            PageSize = pagesize;
+            var products = await _inventoryAppService.GetAllForRestockAsync();
+            ProductList = products.Select(p => new SelectListItem { Text = p.ProductName, Value = p.ProductId.ToString() }).ToList();
+            TypeList = System.Enum.GetValues<StockMovementType>()
+                .Select(t => new SelectListItem { Text = t.ToString(), Value = t.ToString() }).ToList();
+            var warehouses = await _warehouseAppService.GetListAsync();
+            WarehouseList = warehouses.Select(w => new SelectListItem { Text = w.Name, Value = w.Id.ToString() }).ToList();
+        }
 
-            var products = await _productAppService.GetListAsync();
-            ProductList = products.Select(p => new SelectListItem
-            {
-                Text = p.Name,
-                Value = p.Id.ToString(),
-                Selected = p.Id == productId
-            }).ToList();
-
-            TypeList = System.Enum.GetValues<StockMovementType>().Select(t => new SelectListItem
-            {
-                Text = t.ToString(),
-                Value = t.ToString(),
-                Selected = t == type
-            }).ToList();
-
-            Stocks = await _stockMovementAppService.GetListAsync(new GetStockMovementListDto
+        public async Task<IActionResult> OnGetDataAsync(StockMovementType? type, int? productId, int? warehouseId,
+            int pagenumber = 1, int pagesize = 10)
+        {
+            var (page, size) = PagedJson.Normalize(pagenumber, pagesize);
+            var result = await _stockMovementAppService.GetListAsync(new GetStockMovementListDto
             {
                 Type = type,
                 ProductId = productId,
                 WarehouseId = warehouseId,
-                SkipCount = (pagenumber - 1) * pagesize,
-                MaxResultCount = pagesize
+                SkipCount = (page - 1) * size,
+                MaxResultCount = size
             });
-            SelectedWarehouseId = warehouseId;
-            var warehouses = await _warehouseAppService.GetListAsync();
-            WarehouseList = warehouses.Select(w => new SelectListItem
+            var items = result.Items.Select(m => new
             {
-                Text = w.Name,
-                Value = w.Id.ToString(),
-                Selected = w.Id == warehouseId
-            }).ToList();
-            TotalPages = (int)Math.Ceiling(Stocks.TotalCount / (double)pagesize);
+                date = m.Date.ToString("g"),
+                productName = m.ProductName,
+                warehouseName = m.WarehouseName,
+                type = m.Type.ToString(),
+                change = m.Quantity.ToString("+#;-#;0"),
+                userName = m.UserName,
+                orderId = m.OrderId
+            });
+            return PagedJson.Create(items, result.TotalCount, page, size);
         }
     }
 }

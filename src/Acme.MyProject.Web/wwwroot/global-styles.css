@@ -9,7 +9,36 @@
     --c-muted: #6b7f86;
     --c-danger: #c0453a;
 }
+.pager {
+    display: flex;
+    
+}
 
+    .pager a, .pager span {
+        padding: 8px 14px;
+    }
+
+    .pager a {
+        background: var(--c-primary);
+        color: #fff;
+        text-decoration: none;
+    }
+
+        .pager a.active-bayen {
+            background: var(--c-primary-dark);
+        }
+
+
+.shop-search .form-select,
+.shop-search .form-control:first-child {
+    border-top-left-radius: 20px;
+    border-bottom-left-radius: 20px;
+}
+
+.shop-search .btn {
+    border-top-right-radius: 20px;
+    border-bottom-right-radius: 20px;
+}
 /* Your Global Styles */
     :root .lpx-brand-logo {
         --lpx-logo: url('/images/logo/leptonx/sonic-logo-1545389871.png');

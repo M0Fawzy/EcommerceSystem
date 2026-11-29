@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Volo.Abp;
+using Volo.Abp.Application.Dtos;
 using Volo.Abp.Application.Services;
 using Volo.Abp.Domain.Entities;
 using Volo.Abp.Domain.Repositories;
@@ -32,13 +33,31 @@ namespace Acme.MyProject
             _stockMovementRecorder = stockMovementRecorder;
         }
 
-        public async Task<List<InventoryDto>> GetListAsync()
+        public async Task<PagedResultDto<InventoryDto>> GetListAsync(GetInventoryListDto input)
         {
-            var queryable = await _inventoryRepository.GetQueryableAsync();
-            var inventories = await queryable.Include(p => p.Product).ToListAsync();
-            var dtos = ObjectMapper.Map<List<Inventory>, List<InventoryDto>>(inventories);
+            IQueryable<Inventory> query = await _inventoryRepository.GetQueryableAsync();
+            if (!string.IsNullOrWhiteSpace(input.SearchString))
+            {
+                query = query.Where(m => m.Product.Name.Contains(input.SearchString));
+            }
+            var totalCount = await query.CountAsync();
 
-            var productIds = inventories.Select(i => i.ProductId).ToList();
+            var items = await query
+                .OrderByDescending(m => m.Id)
+                .Skip(input.SkipCount)
+                .Take(input.MaxResultCount)
+                .Select(m => new InventoryDto
+                {
+                    Id = m.Id,
+                    ProductName = m.Product.Name ?? "",
+                    Stock = m.Stock,
+                    CurrentStock= m.CurrentStock,
+                    ProductId = m.ProductId,
+                })
+                .ToListAsync();
+            //var dtos = ObjectMapper.Map<List<Inventory>, List<InventoryDto>>(items);
+
+            var productIds = items.Select(i => i.ProductId).ToList();
             var stockQuery = await _warehouseStockRepository.GetQueryableAsync();
             var rows = await stockQuery
                 .Where(s => productIds.Contains(s.ProductId) && s.Quantity > 0)
@@ -46,7 +65,7 @@ namespace Acme.MyProject
                 .Select(s => new { s.ProductId, s.WarehouseId, WarehouseName = s.Warehouse.Name, s.Quantity })
                 .ToListAsync();
 
-            foreach (var dto in dtos)
+            foreach (var dto in items)
             {
                 dto.Warehouses = rows
                     .Where(r => r.ProductId == dto.ProductId)
@@ -58,9 +77,23 @@ namespace Acme.MyProject
                     })
                     .ToList();
             }
-            return dtos;
+            return new PagedResultDto<InventoryDto>(totalCount, items);
         }
-
+        public async Task<List<InventoryDto>> GetAllForRestockAsync()
+        {
+            var query = await _inventoryRepository.GetQueryableAsync();
+            return await query
+                .OrderBy(m => m.Product.Name)
+                .Select(m => new InventoryDto
+                {
+                    Id = m.Id,
+                    ProductId = m.ProductId,
+                    ProductName = m.Product.Name ?? "",
+                    Stock = m.Stock,
+                    CurrentStock = m.CurrentStock
+                })
+                .ToListAsync();
+        }
         public async Task RestockAsync(int productid, int warehouseId, int amount)
         {
             if (amount <= 0)

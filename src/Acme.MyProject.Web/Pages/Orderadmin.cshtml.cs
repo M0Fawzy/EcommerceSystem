@@ -1,3 +1,4 @@
+using Acme.MyProject.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -10,6 +11,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Volo.Abp;
 using Volo.Abp.Application.Dtos;
+using Acme.MyProject.Web;
 using Volo.Abp.Uow;
 
 namespace Acme.MyProject.Web.Pages
@@ -29,17 +31,47 @@ namespace Acme.MyProject.Web.Pages
             _returnAppService = returnAppService;
             _carrierAppService = carrierAppService;
         }
-        public List<OrderDto> OrderList { get; set; }
         public List<ReturnRequestDto> ReturnRequests { get; set; }
         public List<SelectListItem> CarrierList { get; set; }
         [TempData] public string? Error { get; set; }
         public async Task OnGetAsync()
         {
-            OrderList = await _AdminorderAppService.GetListAsync();
             ReturnRequests = await _returnAppService.GetListAsync();
             var carriers = await _carrierAppService.GetListAsync();
             CarrierList = carriers.Where(c => c.IsActive)
                 .Select(c => new SelectListItem { Text = c.Name, Value = c.Id.ToString() }).ToList();
+        }
+
+        public async Task<IActionResult> OnGetDataAsync(int pagenumber = 1, int pagesize = 10)
+        {
+            var (page, size) = PagedJson.Normalize(pagenumber, pagesize);
+            var result = await _AdminorderAppService.GetListAsync(new PagedAndSortedResultRequestDto
+            {
+                SkipCount = (page - 1) * size,
+                MaxResultCount = size
+            });
+            var items = result.Items.Select(o => new
+            {
+                id = o.Id,
+                date = o.Date.ToString("g"),
+                name = o.Name,
+                phoneNumber = o.PhoneNumber,
+                address = o.Address,
+                mapLink = o.MapLink,
+                payment = o.Payment,
+                lines = (o.ProductInfo ?? new List<OrderProductDto>()).Select(k => new
+                {
+                    product = k.ProductName,
+                    offer = k.OfferName,
+                    quantity = k.Quantity,
+                    price = k.Price
+                }),
+                carrier = o.CarrierName,
+                status = o.OrderStatus.ToString(),
+                statusKey = o.OrderStatus.ToString().ToLower(),
+                isPending = o.OrderStatus == Order.Status.Pending
+            });
+            return PagedJson.Create(items, result.TotalCount, page, size);
         }
 
         public async Task<IActionResult> OnPostAcceptAsync(int id, int carrierId)

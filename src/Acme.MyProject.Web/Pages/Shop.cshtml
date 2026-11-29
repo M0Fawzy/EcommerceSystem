@@ -7,22 +7,23 @@
     ViewData["Title"] = "Shop";
 }
 @await Component.InvokeAsync("OfferCarousel")
+@Html.AntiForgeryToken()
+<h1>@L["Menu:Shop"]</h1>
 <div id="btnContainer">
     <button class="btn" onclick="listView()"><i class="fa fa-bars"></i> @L["Shop:List"]</button>
     <button class="btn active" onclick="gridView()"><i class="fa fa-th-large"></i> @L["Shop:Grid"]</button>
 </div>
 <div id="cartAlertPlaceholder"></div>
-<h1>@L["Menu:Shop"]</h1>
+
 <div class="row mt-3">
     <div class="col-md-8">
-        <form method="get">
+        <form id="shopFilter">
             <div class="input-group shop-search">
-                <select name="filterString" asp-items="Model.CategoryList" class="form-select"
+                <select id="shopCategory" asp-items="Model.CategoryList" class="form-select"
                         style="flex:0 0 auto;width:auto" aria-label="Category">
                     <option value="">All</option>
                 </select>
-                <input name="searchString" value="@Request.Query["searchString"]"
-                       class="form-control" type="search" placeholder="Search" />
+                <input id="shopSearch" value="@Model.SearchString" class="form-control" type="search" placeholder="Search" />
                 <button class="btn btn-accent" type="submit" aria-label="Search">
                     <i class="bi bi-search"></i>
                 </button>
@@ -32,80 +33,9 @@
 </div>
 
 <br />
-
-
-<div id="productRow" class="row row-cols-1 row-cols-md-2 row-cols-lg-4 g-4">
-    @foreach (var item in Model.search)
-    {
-         var inCart = Model.CartQuantities.TryGetValue(item.Id, out var qty); 
-        <div class="col">
-            <div class="card h-100 shadow-sm">
-                <div class="img-container">
-                    <a asp-page="/ShopDetails" asp-route-id="@item.Id">
-                        <img src="/ProductImage?id=@item.Id" alt="@item.Name" class="card-img-top">
-                    </a>
-                </div>
-                <div class="card-body d-flex flex-column">
-                    <h6 class="mb-1">
-                        <a asp-page="/ShopDetails" asp-route-id="@item.Id" class="text-decoration-none">@item.Name</a>
-                    </h6>
-                    <h5 class="card-title">@item.Price.ToString("0.00") @L["Shop:Currency"]</h5>
-                        <div>
-                    <p class="card-text ">@item.Description
-                    </p>
-                    <a asp-page="/ShopDetails" asp-route-id="@item.Id">
-                        <span class="btn btn-brand"> Show More</span>
-                    </a>
-                    </div>
-
-                    <div class="mt-auto pt-2 d-flex align-items-center gap-2 flex-wrap">
-                        <button id="addBtn-@item.Id" type="button" style="border-radius:20px"
-                                class="btn btn-brand @(inCart ? "d-none" : "")"
-                                onclick="AddCart(@item.Id)">
-                            <i class="bi bi-bag"></i> @L["Shop:AddToCart"]
-                        </button>
-
-                        <div id="stepper-@item.Id" class="btn-group @(inCart ? "" : "d-none")" data-stock="@item.CurrentStock">
-                            <button type="button" class="btn btn-outline-secondary" onclick="changeQty(@item.Id, -1)">&minus;</button>
-                            <span id="qty-@item.Id" class="btn btn-light disabled">@qty</span>
-                            <button type="button" class="btn btn-outline-secondary" onclick="changeQty(@item.Id, 1)">+</button>
-                        </div>
-
-                        <a class="btn btn-brand-outline" asp-route-id="@item.Id" asp-page="/Answer">@L["Shop:Rate"]</a>
-                    </div>
-
-                    <form method="post" asp-page-handler="AddCart" onsubmit="return false;">
-                        <div id="exampleModal-@item.Id" class="modal fade" tabindex="-1" aria-labelledby="exampleModalLabel-@item.Id" aria-hidden="true">
-                            <div class="modal-dialog">
-                                <div class="modal-content">
-                                    <div class="modal-header">
-                                        <h1 class="modal-title fs-5" id="exampleModalLabel-@item.Id">@L["Shop:AppendToCart"]</h1>
-                                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                                    </div>
-                                    <div class="modal-body">
-                                        <input type="hidden" name="id" value="@item.Id" />
-                                        <div class="form-group">
-                                            <label for="name-@item.Id" class="control-label">@L["Shop:Name"]</label>
-                                            <input id="name-@item.Id" value="@item.Name" class="form-control" readonly />
-                                        </div>
-                                        <div class="form-group">
-                                            <label for="quantity-@item.Id" class="control-label">@L["Shop:Quantity"]</label>
-                                            <input id="quantity-@item.Id" required name="Quantity" type="number" min="1" value="1" class="form-control" />
-                                        </div>
-                                    </div>
-                                    <div class="modal-footer">
-                                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">@L["Shop:Close"]</button>
-                                        <button type="button" onclick="AddCart(@item.Id)" class="btn btn-success btn-brand">@L["Shop:SaveChanges"]</button>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </div>
-    }
-</div>
+<div id="shopMessage" class="text-muted mb-2"></div>
+<div id="productRow" class="row row-cols-1 row-cols-md-2 row-cols-lg-4 g-4"></div>
+<div id="shopPager" class="pager"></div>
 
 <style>
     #btnContainer .btn {
@@ -116,20 +46,21 @@
         cursor: pointer;
     }
 
-    #btnContainer .btn:hover {
-        background-color: #ddd;
-    }
+        #btnContainer .btn:hover {
+            background-color: #ddd;
+        }
 
-    #btnContainer .btn.active {
-        background-color: var(--c-primary);
-        color: white;
-    }
+        #btnContainer .btn.active {
+            background-color: var(--c-primary);
+            color: white;
+        }
 
     @@keyframes slideInUp {
         from {
             transform: translateY(100%);
             opacity: 0;
         }
+
         to {
             transform: translateY(0);
             opacity: 1;
@@ -140,41 +71,40 @@
         animation: slideInUp 1s ease-out;
     }
 
-    .card .img-container {
-        width: 100%;
-        height: 220px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        background-color: #fff;
-        padding: 8px;
-    }
+        .card .img-container {
+            width: 100%;
+            height: 220px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: #fff;
+            padding: 8px;
+        }
 
-    .card .img-container a {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        width: 100%;
-        height: 100%;
-    }
+            .card .img-container a {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                width: 100%;
+                height: 100%;
+            }
 
-    .card .card-img-top {
-        max-width: 100%;
-        max-height: 100%;
-        object-fit: contain;
-    }
+        .card .card-img-top {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
 
-    .card .card-text {
-        display: -webkit-box;
-        -webkit-line-clamp: 2;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
-        /* min-height: 6.5em; */
-    }
+        .card .card-text {
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
 
-    .card .btn-brand {
-        white-space: nowrap;
-    }
+        .card .btn-brand {
+            white-space: nowrap;
+        }
 
     #productRow.list-view > .col {
         width: 100%;
@@ -191,123 +121,268 @@
         flex-shrink: 0;
     }
 
-
-    .shop-search .form-select {
-        border-top-left-radius: 20px;
-        border-bottom-left-radius: 20px;
-    }
-
-    .shop-search .btn {
-        border-top-right-radius: 20px;
-        border-bottom-right-radius: 20px;
+    .shop-cat-active {
+        color: var(--c-accent) !important;
+        font-weight: 600;
     }
 </style>
 
-<script>
-    var txtSomethingWrong = @Json.Serialize(L["Shop:SomethingWentWrong"].Value);
-    var container = document.getElementById("btnContainer");
+@section Scripts {
+    <script src="~/js/pager.js" asp-append-version="true"></script>
+    <script>
+        var txtSomethingWrong = @Json.Serialize(L["Shop:SomethingWentWrong"].Value);
+        var shopText = {
+            addToCart: @Json.Serialize(L["Shop:AddToCart"].Value),
+            rate: @Json.Serialize(L["Shop:Rate"].Value),
+            showMore: 'Show More',
+            empty: 'No products found',
+            error: 'Could not load the products.'
+        };
 
-    function listView() {
-        document.getElementById("productRow").classList.add("list-view");
-    }
-
-    function gridView() {
-        document.getElementById("productRow").classList.remove("list-view");
-    }
-
-    container.querySelectorAll(".btn").forEach(function (b) {
-        b.addEventListener("click", function () {
-            var current = container.querySelector(".active");
-            if (current) current.classList.remove("active");
-            this.classList.add("active");
+        // ---------- list / grid toggle ----------
+        var container = document.getElementById("btnContainer");
+        function listView() { document.getElementById("productRow").classList.add("list-view"); }
+        function gridView() { document.getElementById("productRow").classList.remove("list-view"); }
+        container.querySelectorAll(".btn").forEach(function (b) {
+            b.addEventListener("click", function () {
+                var current = container.querySelector(".active");
+                if (current) current.classList.remove("active");
+                this.classList.add("active");
+            });
         });
-    });
 
-    function showCartError(jqXHR) {
-        var message = txtSomethingWrong + " (" + jqXHR.status + ").";
-        if (jqXHR.responseJSON && jqXHR.responseJSON.message) {
-            message = jqXHR.responseJSON.message;
+        // ---------- cart actions ----------
+        function getToken() {
+            return $('input[name="__RequestVerificationToken"]').first().val();
         }
-        $("#cartAlertPlaceholder").html(
-            '<div class="alert alert-danger alert-dismissible fade show" role="alert">' + message +
-            '<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button></div>');
-        setTimeout(function () { $("#cartAlertPlaceholder").html(""); }, 3000);
-    }
 
-    function refreshPlus(id) {
-        var stepper = $("#stepper-" + id);
-        var stock = parseInt(stepper.data("stock"));
-        var current = parseInt(document.getElementById("qty-" + id).innerText);
-        stepper.find("button").last().prop("disabled", current >= stock);
-    }
-
-    function setBusy(id, busy) {
-        $("#stepper-" + id).find("button").prop("disabled", busy);
-        if (!busy) refreshPlus(id);
-    }
-
-    function showStepper(id, quantity) {
-        var stepper = document.getElementById("stepper-" + id);
-        var addBtn = document.getElementById("addBtn-" + id);
-        if (quantity <= 0) {
-            stepper.classList.add("d-none");
-            addBtn.classList.remove("d-none");
-        } else {
-            document.getElementById("qty-" + id).innerText = quantity;
-            stepper.classList.remove("d-none");
-            addBtn.classList.add("d-none");
+        function showCartError(jqXHR) {
+            var message = txtSomethingWrong + " (" + jqXHR.status + ").";
+            if (jqXHR.responseJSON && jqXHR.responseJSON.message) {
+                message = jqXHR.responseJSON.message;
+            }
+            var box = document.getElementById("cartAlertPlaceholder");
+            box.innerHTML = '<div class="alert alert-danger alert-dismissible fade show" role="alert"></div>';
+            var alertDiv = box.firstChild;
+            alertDiv.textContent = message;
+            alertDiv.insertAdjacentHTML("beforeend", '<button type="button" class="btn-close" data-bs-dismiss="alert"></button>');
+            setTimeout(function () { box.innerHTML = ""; }, 3000);
         }
-    }
 
-    function changeQty(id, delta) {
-        var buttons = $("#stepper-" + id).find("button");
-        if (buttons.first().prop("disabled")) return;
-        var newQty = parseInt(document.getElementById("qty-" + id).innerText) + delta;
-        var token = $("#exampleModal-" + id).closest("form").find('input[name="__RequestVerificationToken"]').val();
-        setBusy(id, true);
-        $.ajax({
-            url: '?handler=SetCartQuantity',
-            type: 'Post',
-            dataType: 'json',
-            data: { __RequestVerificationToken: token, id: id, quantity: newQty },
-            success: function (recData) {
-                document.getElementById("lblCartCount").innerHTML = recData.count;
-                showStepper(id, newQty);
-            },
-            error: function (jqXHR) { showCartError(jqXHR); },
-            complete: function () { setBusy(id, false); }
-        });
-    }
+        function refreshPlus(id) {
+            var stepper = $("#stepper-" + id);
+            var stock = parseInt(stepper.data("stock"));
+            var current = parseInt(document.getElementById("qty-" + id).innerText);
+            stepper.find("button").last().prop("disabled", current >= stock);
+        }
 
-    function AddCart(id) {
-        var btn = $("#exampleModal-" + id).find(".btn-brand");
-        if (btn.prop("disabled")) return;
-        btn.prop("disabled", true);
-        var quantity = $("#quantity-" + id).val();
-        var form = $("#exampleModal-" + id).closest("form");
-        var token = form.find('input[name="__RequestVerificationToken"]').val();
-        $.ajax({
-            url: '?handler=AddCart',
-            type: 'Post',
-            dataType: 'json',
-            data: { __RequestVerificationToken: token, id: id, Quantity: quantity },
-            success: function (recData) {
-                document.getElementById("lblCartCount").innerHTML = recData.count;
-                // bootstrap.Modal.getInstance(document.getElementById("exampleModal-" + id)).hide();
-                showStepper(id, parseInt(quantity));
-                refreshPlus(id);
-            },
-            error: function (jqXHR) {
-                bootstrap.Modal.getInstance(document.getElementById("exampleModal-" + id)).hide();
-                showCartError(jqXHR);
-            },
-            complete: function () { btn.prop("disabled", false); }
-        });
-    }
+        function setBusy(id, busy) {
+            $("#stepper-" + id).find("button").prop("disabled", busy);
+            if (!busy) refreshPlus(id);
+        }
 
-    $(function () {
-        $("[id^='stepper-']").each(function () {
-            refreshPlus(this.id.replace("stepper-", ""));
+        function showStepper(id, quantity) {
+            var stepper = document.getElementById("stepper-" + id);
+            var addBtn = document.getElementById("addBtn-" + id);
+            if (quantity <= 0) {
+                stepper.classList.add("d-none");
+                addBtn.classList.remove("d-none");
+            } else {
+                document.getElementById("qty-" + id).innerText = quantity;
+                stepper.classList.remove("d-none");
+                addBtn.classList.add("d-none");
+            }
+        }
+
+        function changeQty(id, delta) {
+            var buttons = $("#stepper-" + id).find("button");
+            if (buttons.first().prop("disabled")) return;
+            var newQty = parseInt(document.getElementById("qty-" + id).innerText) + delta;
+            setBusy(id, true);
+            $.ajax({
+                url: '?handler=SetCartQuantity',
+                type: 'Post',
+                dataType: 'json',
+                data: { __RequestVerificationToken: getToken(), id: id, quantity: newQty },
+                success: function (recData) {
+                    document.getElementById("lblCartCount").innerHTML = recData.count;
+                    showStepper(id, newQty);
+                },
+                error: function (jqXHR) { showCartError(jqXHR); },
+                complete: function () { setBusy(id, false); }
+            });
+        }
+
+        function addCart(id) {
+            var btn = $("#addBtn-" + id);
+            if (btn.prop("disabled")) return;
+            btn.prop("disabled", true);
+            $.ajax({
+                url: '?handler=AddCart',
+                type: 'Post',
+                dataType: 'json',
+                data: { __RequestVerificationToken: getToken(), id: id, Quantity: 1 },
+                success: function (recData) {
+                    document.getElementById("lblCartCount").innerHTML = recData.count;
+                    showStepper(id, 1);
+                    refreshPlus(id);
+                },
+                error: function (jqXHR) { showCartError(jqXHR); },
+                complete: function () { btn.prop("disabled", false); }
+            });
+        }
+
+        // ---------- cards ----------
+        function productCard(p) {
+            var e = pagerUi.el;
+            var details = '/ShopDetails?id=' + p.id;
+            var inCart = p.qty > 0;
+            return e('div', { class: 'col' },
+                e('div', { class: 'card h-100 shadow-sm' },
+                    e('div', { class: 'img-container' },
+                        e('a', { href: details },
+                            e('img', { src: '/ProductImage?id=' + p.id, alt: p.name, class: 'card-img-top' }))),
+                    e('div', { class: 'card-body d-flex flex-column' },
+                        e('h6', { class: 'mb-1' }, e('a', { href: details, class: 'text-decoration-none', text: p.name })),
+                        e('h5', { class: 'card-title', text: p.price }),
+                        e('div', null,
+                            e('p', { class: 'card-text', text: p.description }),
+                            e('a', { href: details }, e('span', { class: 'btn btn-brand', text: shopText.showMore }))),
+                        e('div', { class: 'mt-auto pt-2 d-flex align-items-center gap-2 flex-wrap' },
+                            e('button', {
+                                id: 'addBtn-' + p.id, type: 'button', style: 'border-radius:20px',
+                                class: 'btn btn-brand' + (inCart ? ' d-none' : ''),
+                                onclick: function () { addCart(p.id); }
+                            }, e('i', { class: 'bi bi-bag' }), ' ' + shopText.addToCart),
+                            e('div', { id: 'stepper-' + p.id, class: 'btn-group' + (inCart ? '' : ' d-none'), 'data-stock': p.stock },
+                                e('button', {
+                                    type: 'button', class: 'btn btn-outline-secondary', text: '\u2212',
+                                    onclick: function () { changeQty(p.id, -1); }
+                                }),
+                                e('span', { id: 'qty-' + p.id, class: 'btn btn-light disabled', text: p.qty }),
+                                e('button', {
+                                    type: 'button', class: 'btn btn-outline-secondary', text: '+',
+                                    onclick: function () { changeQty(p.id, 1); }
+                                })),
+                            e('a', { class: 'btn btn-brand-outline', href: '/Answer?id=' + p.id, text: shopText.rate })))));
+        }
+
+        // ---------- state, URL and loading ----------
+        var shopState = { search: '', category: '', page: 1, request: 0 };
+
+        function readUrl() {
+            var p = new URLSearchParams(location.search);
+            shopState.search = p.get('searchString') || '';
+            shopState.category = p.get('filterString') || '';
+            shopState.page = parseInt(p.get('pagenumber')) || 1;
+        }
+
+        function buildUrl() {
+            var p = new URLSearchParams();
+            if (shopState.search) p.set('searchString', shopState.search);
+            if (shopState.category) p.set('filterString', shopState.category);
+            if (shopState.page > 1) p.set('pagenumber', shopState.page);
+            var q = p.toString();
+            return location.pathname + (q ? '?' + q : '');
+        }
+
+        function syncControls() {
+            $('#shopSearch').val(shopState.search);
+            $('#shopCategory').val(shopState.category);
+            // highlight the matching sidebar entry
+            document.querySelectorAll('#desktop-sidebar a[href]').forEach(function (a) {
+                var u = new URL(a.href, location.origin);
+                var isShop = u.pathname.toLowerCase() === '/shop';
+                a.classList.toggle('shop-cat-active',
+                    isShop && (u.searchParams.get('filterString') || '') === shopState.category);
+            });
+        }
+
+        function renderShopPager(current, total) {
+            var pager = document.getElementById('shopPager');
+            pager.textContent = '';
+            if (total <= 1) return;
+            var pages = [];
+            for (var i = 1; i <= total; i++) {
+                if (i === 1 || i === total || Math.abs(i - current) <= 2) pages.push(i);
+                else if (pages[pages.length - 1] !== '...') pages.push('...');
+            }
+            pages.forEach(function (n) {
+                if (n === '...') { pager.appendChild(pagerUi.el('span', { text: '\u2026' })); return; }
+                pager.appendChild(pagerUi.el('a', {
+                    href: '#', class: n === current ? 'active-bayen' : null, text: n,
+                    onclick: function (ev) {
+                        ev.preventDefault();
+                        shopState.page = n;
+                        loadShop(true);
+                        document.getElementById('btnContainer').scrollIntoView({ behavior: 'smooth' });
+                    }
+                }));
+            });
+        }
+
+        function loadShop(push) {
+            var mine = ++shopState.request;
+            if (push) history.pushState(null, '', buildUrl());
+            syncControls();
+
+            var params = new URLSearchParams();
+            params.set('pagenumber', shopState.page);
+            if (shopState.search) params.set('searchString', shopState.search);
+            if (shopState.category) params.set('filterString', shopState.category);
+
+            $('#shopMessage').text('Loading...');
+            fetch('?handler=Data&' + params.toString(), { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                .then(function (res) { if (!res.ok) throw new Error(); return res.json(); })
+                .then(function (data) {
+                    if (mine !== shopState.request) return;               // a newer request superseded this one
+                    if (data.totalPages > 0 && data.pageNumber > data.totalPages) {
+                        shopState.page = data.totalPages;                  // past the end: jump to the last page
+                        history.replaceState(null, '', buildUrl());
+                        loadShop(false);
+                        return;
+                    }
+                    var row = document.getElementById('productRow');
+                    row.textContent = '';
+                    data.items.forEach(function (p) { row.appendChild(productCard(p)); });
+                    data.items.forEach(function (p) { refreshPlus(p.id); });
+                    $('#shopMessage').text(data.items.length === 0 ? shopText.empty : '');
+                    renderShopPager(data.pageNumber, data.totalPages);
+                })
+                .catch(function (err) {
+                    console.error(err);
+                    if (mine === shopState.request) $('#shopMessage').text(shopText.error);
+                });
+        }
+
+        // search box and category select
+        $('#shopFilter').on('submit', function (ev) {
+            ev.preventDefault();
+            shopState.search = $('#shopSearch').val().trim();
+            shopState.category = $('#shopCategory').val();
+            shopState.page = 1;
+            loadShop(true);
         });
-    });
-</script>
+        $('#shopCategory').on('change', function () { $('#shopFilter').trigger('submit'); });
+
+        // sidebar category links: filter in place instead of navigating
+        document.addEventListener('click', function (ev) {
+            if (ev.defaultPrevented || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button !== 0) return;
+            var a = ev.target.closest('a[href]');
+            if (!a || a.getAttribute('href').charAt(0) === '#') return;
+            var u = new URL(a.href, location.origin);
+            if (u.origin !== location.origin || u.pathname.toLowerCase() !== '/shop') return;
+            ev.preventDefault();
+            shopState.category = u.searchParams.get('filterString') || '';
+            shopState.search = '';
+            shopState.page = 1;
+            loadShop(true);
+        });
+
+        // back and forward buttons
+        window.addEventListener('popstate', function () { readUrl(); loadShop(false); });
+
+        readUrl();
+        loadShop(false);
+    </script>
+}

@@ -1,5 +1,4 @@
 ﻿@page
-@using static Acme.MyProject.Entities.Enum
 @model Acme.MyProject.Web.Pages.StockMovementModel
 @using Microsoft.AspNetCore.Mvc.Localization
 @using Acme.MyProject.Localization
@@ -8,145 +7,89 @@
     ViewData["Title"] = "Stock Movements";
 }
 <h1>@L["Menu:StockMovements"]</h1>
-<form method="get" class="row g-2 mb-3">
+<form id="filterForm" class="row g-2 mb-3">
     <div class="col-md-4">
-        <select name="productId" asp-items="Model.ProductList" class="form-select" aria-label="Product">
+        <select id="fProduct" asp-items="Model.ProductList" class="form-select" aria-label="Product">
             <option value="">All products</option>
         </select>
     </div>
     <div class="col-md-3">
-        <select name="type" asp-items="Model.TypeList" class="form-select" aria-label="Type">
+        <select id="fType" asp-items="Model.TypeList" class="form-select" aria-label="Type">
             <option value="">All types</option>
         </select>
     </div>
     <div class="col-md-3">
-        <select name="warehouseId" asp-items="Model.WarehouseList" class="form-select" aria-label="Warehouse">
+        <select id="fWarehouse" asp-items="Model.WarehouseList" class="form-select" aria-label="Warehouse">
             <option value="">All warehouses</option>
         </select>
     </div>
     <div class="col-md-2">
-        <button class="btn btn-accent" type="submit" aria-label="Filter"><i class="bi bi-funnel"></i> Filter</button>
+        <button class="btn btn-accent" type="submit"><i class="bi bi-funnel"></i> Filter</button>
     </div>
 </form>
 
-@if (!Model.Stocks.Items.Any())
-{
-    <p class="text-muted mt-3">No movements</p>
-}
-else
-{
-    <table class="table mt-3">
-        <thead>
-            <tr>
-                <th>Date</th>
-                <th>Product</th>
-                <th>Warehouse</th>
-                <th>Type</th>
-                <th>Change</th>
-                <th>By</th>
-                <th>Order</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (var item in Model.Stocks.Items)
-            {
-                <tr>
-                    <td>@item.Date.ToString("g")</td>
-                    <td>@item.ProductName</td>
-                    <td>@item.WarehouseName</td>
-                    <td>@item.Type</td>
-                    <td>@item.Quantity.ToString("+#;-#;0")</td>
-                    <td>@item.UserName</td>
-                    <td>
-                        @if (item.OrderId != null)
-                        {
-                            <button type="button" class="btn btn-brand-outline btn-sm" data-orderid="@item.OrderId" onclick="showOrder(this)">#@item.OrderId</button>
-                        }
-                    </td>
-                </tr>
-            }
-        </tbody>
-    </table>
-    <div class="modal fade" id="orderModal" tabindex="-1">
-        <div class="modal-dialog modal-lg">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title" id="orderModalTitle">Order</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    <div id="orderModalError" class="text-danger"></div>
-                    <dl class="row mb-3" id="orderInfo"></dl>
-                    <table class="table mb-0">
-                        <thead><tr><th>Product</th><th>Offer</th><th>Quantity</th><th>Price</th></tr></thead>
-                        <tbody id="orderLines"></tbody>
-                    </table>
-                </div>
+<table class="table mt-3">
+    <thead style="background-color:#eef2ff">
+        <tr><th>Date</th><th>Product</th><th>Warehouse</th><th>Type</th><th>Change</th><th>By</th><th>Order</th></tr>
+    </thead>
+    <tbody id="movementRows"></tbody>
+</table>
+<div id="movementPager" class="pager"></div>
+
+<div class="modal fade" id="orderModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="orderModalTitle">Order</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="orderModalError" class="text-danger"></div>
+                <dl class="row mb-3" id="orderInfo"></dl>
+                <table class="table mb-0">
+                    <thead><tr><th>Product</th><th>Offer</th><th>Quantity</th><th>Price</th></tr></thead>
+                    <tbody id="orderLines"></tbody>
+                </table>
             </div>
         </div>
     </div>
-    <div id="hnflex">
-        @for (int i = 1; i <= Model.TotalPages; i++)
-        {
-            <a asp-page="/StockMovement"
-               asp-route-pagenumber="@i"
-               asp-route-productId="@Model.SelectedProductId"
-               asp-route-warehouseId="@Model.SelectedWarehouseId"   
-               asp-route-type="@Model.SelectedType"
-               class="@(i == Model.CurrentPage ? "active-bayen" : "")">@i</a>
-        }
-    </div>
-}
-
+</div>
 <style>
-    #hnflex { display: flex; }
-    #hnflex a {
-        padding: 8px 14px;
-        background: var(--c-primary);
-        color: #fff;
-        text-decoration: none;
+    .table thead th {
+        font-weight: bold;
     }
-    #hnflex a.active-bayen { background: var(--c-primary-dark); }
 </style>
-
 @section Scripts {
+    <script src="~/js/pager.js" asp-append-version="true"></script>
     <script>
-        function showOrder(btn) {
-            var info = document.getElementById("orderInfo");
-            var lines = document.getElementById("orderLines");
-            var err = document.getElementById("orderModalError");
-            info.textContent = "";
-            lines.textContent = "";
-            err.textContent = "";
-            document.getElementById("orderModalTitle").textContent = "Order #" + btn.dataset.orderid;
-            bootstrap.Modal.getOrCreateInstance(document.getElementById("orderModal")).show();
+        var movementPager = createPager({
+            url: '?handler=Data', tbody: 'movementRows', pager: 'movementPager', colspan: 7, empty: 'No movements',
+            extra: function () {
+                return {
+                    productId: document.getElementById('fProduct').value,
+                    type: document.getElementById('fType').value,
+                    warehouseId: document.getElementById('fWarehouse').value
+                };
+            },
+            renderRow: function (m) {
+                var e = pagerUi.el, td = pagerUi.td;
+                var order = e('td');
+                if (m.orderId) {
+                    order.appendChild(e('button', {
+                        type: 'button', class: 'btn btn-brand-outline btn-sm', 'data-orderid': m.orderId,
+                        onclick: function () { showOrder(this); }, text: '#' + m.orderId
+                    }));
+                }
+                return e('tr', null, td(m.date), td(m.productName), td(m.warehouseName), td(m.type),
+                    td(m.change), td(m.userName), order);
+            }
+        });
+        document.getElementById('filterForm').addEventListener('submit', function (ev) {
+            ev.preventDefault();
+            movementPager.load(1);
+        });
+        movementPager.load(1);
 
-            fetch('?handler=Order&id=' + btn.dataset.orderid)
-                .then(function (res) { if (!res.ok) throw new Error(); return res.json(); })
-                .then(function (o) {
-                    [["Date", o.date], ["Customer", o.name], ["Phone", o.phoneNumber], ["Address", o.address],
-                    ["Map link", o.mapLink], ["Payment", o.payment], ["Status", o.status], ["Carrier", o.carrier], ["Carrier phone", o.carrierPhone]].forEach(function (pair) {
-                        var dt = document.createElement("dt");
-                        dt.className = "col-sm-3";
-                        dt.textContent = pair[0];
-                        var dd = document.createElement("dd");
-                        dd.className = "col-sm-9";
-                        dd.textContent = pair[1] || "";
-                        info.appendChild(dt);
-                        info.appendChild(dd);
-                    });
-                    o.lines.forEach(function (l) {
-                        var tr = document.createElement("tr");
-                        var price = (l.offer && l.price === 0) ? "Included" : l.price;
-                        [l.product, l.offer ? l.offer + " (bundle)" : "", l.quantity, price].forEach(function (v) {
-                            var td = document.createElement("td");
-                            td.textContent = v;
-                            tr.appendChild(td);
-                        });
-                        lines.appendChild(tr);
-                    });
-                })
-                .catch(function () { err.textContent = "Could not load the order."; });
-        }
+        // showOrder: keep your existing function exactly as it is
     </script>
 }

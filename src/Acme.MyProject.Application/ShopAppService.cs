@@ -9,11 +9,12 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Xml.Linq;
 using Volo.Abp;
+using Volo.Abp.Application.Dtos;
 using Volo.Abp.Application.Services;
 using Volo.Abp.Domain.Entities;
-using static Acme.MyProject.Entities.Enum;
 using Volo.Abp.Domain.Repositories;
 using Volo.Abp.Users;
+using static Acme.MyProject.Entities.Enum;
 
 namespace Acme.MyProject
 {
@@ -302,21 +303,30 @@ namespace Acme.MyProject
             }, autoSave: true);
         }
         [AllowAnonymous]
-        public async Task<List<ProductDto>> GetListAsync(GetProductListDto input)
+        public async Task<PagedResultDto<ProductDto>> GetListAsync(GetProductListDto input)
         {
-            var queryable=await _ProductRepository.GetQueryableAsync();
-            IQueryable<Product> query = queryable.Include(cp => cp.CategoryProducts).ThenInclude(c => c.Category).Include(p => p.Inventory);
+            var queryable = await _ProductRepository.GetQueryableAsync();
+            IQueryable<Product> query = queryable;
+
             if (!string.IsNullOrEmpty(input.SearchString))
             {
                 query = query.Where(p => p.Name.Contains(input.SearchString));
             }
-
             if (input.FilterString != null)
             {
-                query = query.Where(p => p.CategoryProducts.Any(cp => cp.Category.Id == input.FilterString));
+                query = query.Where(p => p.CategoryProducts.Any(cp =>
+                    cp.Category.Id == input.FilterString || cp.Category.ParentId == input.FilterString));
             }
-            var products = await query.ToListAsync();
-            return ObjectMapper.Map<List<Product>,List<ProductDto>>(products);
+
+            var totalCount = await query.CountAsync();      // count before the includes, so it stays cheap
+            var products = await query
+                .Include(p => p.CategoryProducts).ThenInclude(c => c.Category)
+                .Include(p => p.Inventory)
+                .OrderBy(p => p.Id)                          // stable order, so pages don't shuffle
+                .Skip(input.SkipCount).Take(input.MaxResultCount)
+                .ToListAsync();
+
+            return new PagedResultDto<ProductDto>(totalCount, ObjectMapper.Map<List<Product>, List<ProductDto>>(products));
         }
         [AllowAnonymous]
         public async Task<int> SetCartQuantityAsync(int productid, int quantity)

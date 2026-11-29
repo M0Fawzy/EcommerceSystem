@@ -13,9 +13,10 @@
 {
     <div class="alert alert-danger">@Model.Error</div>
 }
+@Html.AntiForgeryToken()
 <h1>@L["Menu:Orders"]</h1>
 <table class="table mt-3">
-    <thead>
+    <thead style="background-color:#eef2ff">
         <tr>
             <th>
                 Date
@@ -56,78 +57,7 @@
             
         </tr>
     </thead>
-    <tbody>
-        @foreach (var item in Model.OrderList)
-        {
-            <tr>
-                <td>
-                    @item.Date
-                </td>
-                <td>
-                    @item.Name
-                </td>
-                <td>
-                    @item.PhoneNumber
-                </td>
-                <td>
-                    @item.Address
-                </td>
-                <td>
-                    @item.MapLink
-                </td>
-                <td>
-                    @item.Payment
-                </td>
-
-                <td>
-                    @foreach (var k in item.ProductInfo ?? new List<OrderProductDto>())
-                    {
-                        @k.ProductName
-                        @if (k.OfferName != null)
-                        {
-                            <small class="text-muted">(@k.OfferName bundle)</small>
-                        }
-                        <br />
-                    }
-                </td>
-                <td>
-                    @foreach (var k in item.ProductInfo ?? new List<OrderProductDto>())
-                    {
-                        @k.Quantity
-                        <br />
-                    }
-                </td>
-                <td>
-                    @foreach (var k in item.ProductInfo ?? new List<OrderProductDto>())
-                    {
-                        @k.Price
-                        <br />
-                    }
-                </td>
-                <td>
-                    @item.CarrierName
-                </td>
-                <td>
-                    <span class="status-@item.OrderStatus.ToString().ToLower()">@item.OrderStatus</span>
-                    @if (item.OrderStatus == Order.Status.Pending)
-                    {
-                        <br />
-                        <button type="button" class="btn btn-brand" data-bs-toggle="modal" data-bs-target="#acceptModal"
-                                data-id="@item.Id" data-handler="Accept" onclick="setAccept(this)">
-                            Accept
-                        </button>
-                        <form method="post" asp-page-handler="Reject" asp-route-id="@item.Id">
-                            <input type="submit" value="Reject" class="btn btn-danger" />
-                        </form>
-
-                    }
-                </td>
-
-            </tr>
-
-        }
-
-    </tbody>
+    <tbody id="orderRows"></tbody>
 
 </table>
 
@@ -175,7 +105,7 @@ else
     </tbody>
 </table>
 
-
+    <div id="orderPager" class="pager"></div>
 }
 <div class="modal fade" id="acceptModal" tabindex="-1">
     <div class="modal-dialog">
@@ -198,7 +128,9 @@ else
     </div>
 </div>
 <style>
-
+    .table thead th {
+        font-weight: bold;
+    }
    
     .status-pending {
         background-color: var(--c-accent);
@@ -229,5 +161,41 @@ else
             document.getElementById("acceptForm").action = '?handler=' + btn.dataset.handler;
             document.querySelector("#acceptForm select").selectedIndex = 0;
         }
+    </script>
+    <script src="~/js/pager.js" asp-append-version="true"></script>
+    <script>
+        function rejectForm(id) {
+            var token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+            return pagerUi.el('form', { method: 'post', action: '?handler=Reject&id=' + id },
+                pagerUi.el('input', { type: 'hidden', name: '__RequestVerificationToken', value: token }),
+                pagerUi.el('input', { type: 'submit', value: 'Reject', class: 'btn btn-danger' }));
+        }
+
+        var orderPager = createPager({
+            url: '?handler=Data', tbody: 'orderRows', pager: 'orderPager', colspan: 11, empty: 'No orders',
+            renderRow: function (o) {
+                var e = pagerUi.el, td = pagerUi.td;
+                var products = e('td'), qty = e('td'), price = e('td');
+                o.lines.forEach(function (l) {
+                    products.appendChild(document.createTextNode(l.product));
+                    if (l.offer) products.appendChild(e('small', { class: 'text-muted', text: ' (' + l.offer + ' bundle)' }));
+                    products.appendChild(e('br'));
+                    qty.appendChild(document.createTextNode(l.quantity)); qty.appendChild(e('br'));
+                    price.appendChild(document.createTextNode(l.price)); price.appendChild(e('br'));
+                });
+                var status = e('td', null, e('span', { class: 'status-' + o.statusKey, text: o.status }));
+                if (o.isPending) {
+                    status.appendChild(e('br'));
+                    status.appendChild(e('button', {
+                        type: 'button', class: 'btn btn-brand', 'data-bs-toggle': 'modal', 'data-bs-target': '#acceptModal',
+                        'data-id': o.id, 'data-handler': 'Accept', onclick: function () { setAccept(this); }, text: 'Accept'
+                    }));
+                    status.appendChild(rejectForm(o.id));
+                }
+                return e('tr', null, td(o.date), td(o.name), td(o.phoneNumber), td(o.address), td(o.mapLink),
+                    td(o.payment), products, qty, price, td(o.carrier), status);
+            }
+        });
+        orderPager.load(1);
     </script>
 }

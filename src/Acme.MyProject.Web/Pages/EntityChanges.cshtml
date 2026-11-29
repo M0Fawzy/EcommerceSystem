@@ -4,39 +4,29 @@
 @using Acme.MyProject.Localization
 @inject IHtmlLocalizer<MyProjectResource> L
 @{
+    ViewData["Title"] = "Entity Changes";
 }
 <h1>@L["Menu:EntityChanges"]</h1>
-<table class="table mt-3">
-    <thead>
-        <tr>
-            <th>
-                Id
-            </th>
-            <th>
-                ChangeTime
-            </th>
 
-            <th>
-                EntityTypeFullName
-            </th>
-           
-        </tr>
-    </thead>
-    <tbody>
-        @foreach (var item in Model.Logs)
-        {
-            <tr>
-                <td>
-                    @Html.DisplayFor(model => item.Id)
-                </td>
-                <td>
-                    @Html.DisplayFor(model => item.ChangeTime)
-                </td>
-                <td>
-                    @Html.DisplayFor(model => item.EntityTypeFullName)
-                </td>
-                
-            </tr>
-        }
-    </tbody>
+<table class="table mt-3">
+    <thead style="background-color:#eef2ff"><tr><th>Id</th><th>ChangeTime</th><th>EntityTypeFullName</th></tr></thead>
+    <tbody id="changeRows"></tbody>
 </table>
+<div id="changePager" class="pager"></div>
+<style>
+    .table thead th {
+        font-weight: bold;
+    }
+</style>
+@section Scripts {
+    <script src="~/js/pager.js" asp-append-version="true"></script>
+    <script>
+        createPager({
+            url: '?handler=Data', tbody: 'changeRows', pager: 'changePager', colspan: 3, empty: 'No changes',
+            renderRow: function (c) {
+                var e = pagerUi.el, td = pagerUi.td;
+                return e('tr', null, td(c.id), td(c.changeTime), td(c.entityTypeFullName));
+            }
+        }).load(1);
+    </script>
+}

@@ -5,6 +5,8 @@ using System.Threading.Tasks;
 using Volo.Abp.Identity.Web.Navigation;
 using Volo.Abp.SettingManagement.Web.Navigation;
 using Volo.Abp.TenantManagement.Web.Navigation;
+using System.Linq;
+using Volo.Abp.Application.Dtos;
 using Volo.Abp.UI.Navigation;
 
 namespace Acme.MyProject.Web.Menus;
@@ -19,7 +21,7 @@ public class MyProjectMenuContributor : IMenuContributor
         }
     }
 
-    private Task ConfigureMainMenuAsync(MenuConfigurationContext context)
+    private async Task ConfigureMainMenuAsync(MenuConfigurationContext context)
     {
         var administration = context.Menu.GetAdministration();
         var l = context.GetLocalizer<MyProjectResource>();
@@ -53,10 +55,37 @@ public class MyProjectMenuContributor : IMenuContributor
         }
         else
         {
-            context.Menu.Items.Add(new ApplicationMenuItem(
-                "Shop", l["Menu:Shop"], "/Shop", icon: "fas fa-store"));
+            var shop = new ApplicationMenuItem("Shop", l["Menu:Shop"], icon: "fas fa-store");
+            shop.AddItem(new ApplicationMenuItem("Shop.All", l["Shop:AllProducts"], "/Shop", icon: "fas fa-th-large"));
+
+            var categoryService = context.ServiceProvider.GetRequiredService<ICategoryAppService>();
+            var categories = (await categoryService.GetListAsync(
+                new PagedAndSortedResultRequestDto { MaxResultCount = 1000 })).Items;
+
+            foreach (var parent in categories.Where(c => c.ParentId == null).OrderBy(c => c.Name))
+            {
+                var children = categories.Where(c => c.ParentId == parent.Id).OrderBy(c => c.Name).ToList();
+                if (children.Count == 0)
+                {
+                    shop.AddItem(new ApplicationMenuItem(
+                        $"Shop.Cat.{parent.Id}", parent.Name, $"/Shop?filterString={parent.Id}"));
+                }
+                else
+                {
+                    var group = new ApplicationMenuItem($"Shop.Group.{parent.Id}", parent.Name);
+                    group.AddItem(new ApplicationMenuItem(
+                        $"Shop.Cat.{parent.Id}", l["Shop:AllOf", parent.Name], $"/Shop?filterString={parent.Id}"));
+                    foreach (var child in children)
+                    {
+                        group.AddItem(new ApplicationMenuItem(
+                            $"Shop.Cat.{child.Id}", child.Name, $"/Shop?filterString={child.Id}"));
+                    }
+                    shop.AddItem(group);
+                }
+            }
+            context.Menu.Items.Add(shop);
         }
-         if((currentUser.IsAuthenticated && !currentUser.IsInRole("admin")))
+        if ((currentUser.IsAuthenticated && !currentUser.IsInRole("admin")))
         {
             context.Menu.Items.Add(new ApplicationMenuItem(
                 "Orderclient", l["Menu:MyOrders"], "/Orderclient", icon: "fas fa-receipt"));
@@ -78,6 +107,5 @@ public class MyProjectMenuContributor : IMenuContributor
         administration.SetSubItemOrder(IdentityMenuNames.GroupName, 2);
         administration.SetSubItemOrder(SettingManagementMenuNames.GroupName, 3);
 
-        return Task.CompletedTask;
     }
 }

@@ -3,6 +3,9 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Linq;
+using Volo.Abp.Application.Dtos;
+using System.Collections.Generic;
+
 using System.Threading.Tasks;
 using Volo.Abp.Application.Services;
 using Volo.Abp.Domain.Repositories;
@@ -30,20 +33,21 @@ namespace Acme.MyProject
             return wallet?.Balance ?? 0;
         }
 
-        public async Task<WalletDto> GetAsync()
+        public async Task<PagedResultDto<WalletTransactionDto>> GetTransactionsAsync(PagedAndSortedResultRequestDto input)
         {
             var uid = CurrentUser.Id!.Value;
             var wallet = await _walletRepository.FindAsync(w => w.UserId == uid);
             if (wallet == null)
             {
-                return new WalletDto();
+                return new PagedResultDto<WalletTransactionDto>(0, new List<WalletTransactionDto>());
             }
 
             var queryable = await _transactionRepository.GetQueryableAsync();
-            var items = await queryable
-                .Where(t => t.WalletId == wallet.Id)
+            var mine = queryable.Where(t => t.WalletId == wallet.Id);
+            var total = await mine.CountAsync();
+            var items = await mine
                 .OrderByDescending(t => t.Date).ThenByDescending(t => t.Id)
-                .Take(50)
+                .Skip(input.SkipCount).Take(input.MaxResultCount)
                 .Select(t => new WalletTransactionDto
                 {
                     Date = t.Date,
@@ -54,7 +58,7 @@ namespace Acme.MyProject
                 })
                 .ToListAsync();
 
-            return new WalletDto { Balance = wallet.Balance, Transactions = items };
+            return new PagedResultDto<WalletTransactionDto>(total, items);
         }
     }
 }
