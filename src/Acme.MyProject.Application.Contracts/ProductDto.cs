@@ -15,6 +15,8 @@ namespace Acme.MyProject
         public byte[]? Picture { get; set; }
         public string? PictureContentType { get; set; }
         public int CurrentStock { get; set; }
+        public double AverageRating { get; set; }
+        public int RatingCount { get; set; }
         public List<string>? CategoryNames { get; set; }
         public List<int>? CategoryIds { get; set; }
         public List<string>? OfferNames { get; set; }

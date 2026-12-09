@@ -210,5 +210,31 @@ namespace Acme.MyProject
                 OrderId = orderId
             }, autoSave: true);
         }
+        // Puts back everything that was issued for an order, into the warehouses it came from.
+        public async Task RestockOrderAsync(int orderId, StockMovementType type)
+        {
+            var movementQuery = await _stockMovementRepository.GetQueryableAsync();
+            var issues = await movementQuery
+                .Where(m => m.OrderId == orderId && m.Type == StockMovementType.Issue && m.WarehouseId != null)
+                .ToListAsync();
+            if (!issues.Any())
+            {
+                throw new UserFriendlyException("No stock movements were found for this order");
+            }
+
+            var productIds = issues.Select(m => m.ProductId).Distinct().ToList();
+            var inventoryQuery = await _inventoryRepository.GetQueryableAsync();
+            var inventories = await inventoryQuery.Where(i => productIds.Contains(i.ProductId)).ToListAsync();
+            if (inventories.Count != productIds.Count)
+            {
+                throw new UserFriendlyException("An inventory record is missing");
+            }
+
+            foreach (var movement in issues)
+            {
+                var inventory = inventories.First(i => i.ProductId == movement.ProductId);
+                await ApplyAsync(inventory, movement.WarehouseId!.Value, -movement.Quantity, type, orderId);
+            }
+        }
     }
 }

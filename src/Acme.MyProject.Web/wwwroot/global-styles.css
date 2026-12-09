@@ -8,10 +8,11 @@
     --c-ink: #264653; /* deep blue-green */
     --c-muted: #6b7f86;
     --c-danger: #c0453a;
+    --c-sidebar: #0C0D29; /* sidebar and the frame behind the page */
 }
+
 .pager {
     display: flex;
-    
 }
 
     .pager a, .pager span {
@@ -39,11 +40,13 @@
     border-top-right-radius: 20px;
     border-bottom-right-radius: 20px;
 }
+
 /* Your Global Styles */
-    :root .lpx-brand-logo {
-        --lpx-logo: url('/images/logo/leptonx/sonic-logo-1545389871.png');
-        --lpx-logo-icon: url('/images/logo/leptonx/logo-light.png');
-    }
+:root .lpx-brand-logo {
+    --lpx-logo: url('/images/logo/leptonx/sonic-logo-1545389871.png');
+    --lpx-logo-icon: url('/images/logo/leptonx/logo-light.png');
+}
+
 #lblCartCount {
     background: var(--c-danger);
     color: #fff;
@@ -51,6 +54,7 @@
     vertical-align: top;
     margin-left: -10px;
 }
+
 .offer-ticker {
     position: fixed;
     bottom: 0;
@@ -132,10 +136,6 @@ body:has(.offer-ticker) {
 }
 
 
-
-
-
-
 /* Buttons: the theme colors them through Bootstrap variables, so set those */
 .btn.btn-brand {
     --bs-btn-bg: var(--c-primary);
@@ -191,6 +191,96 @@ body:has(.offer-ticker) {
     }
 
 
-.lpx-content-container {
+/*.lpx-content-container {
     background-color: #eef4f2;
+}*/
+.lpx-content-container {
+    background-color: #ffffff;
 }
+/* Sidebar: the theme paints the same dark colour on several elements, so set them all.
+   The body gets the same colour, so nothing shows under a short menu. */
+/*html:has(body.abp-application-layout),
+body.abp-application-layout {
+    background-color: var(--c-sidebar);
+}
+
+    body.abp-application-layout .lpx-sidebar-container,
+    body.abp-application-layout .lpx-sidebar,
+    body.abp-application-layout #lpx-sidebar,
+    body.abp-application-layout .lpx-nav,
+    body.abp-application-layout .lpx-nav-menu,
+    body.abp-application-layout #desktop-sidebar,
+    body.abp-application-layout .lpx-logo-container,
+    body.abp-application-layout .lpx-brand-name {
+        background-color: var(--c-sidebar) !important;
+    }*/
+body.abp-application-layout {
+    background-color: #fff;
+}
+
+.top-navbar {
+    background-color: var(--c-sidebar);
+}
+    .top-navbar .navbar-nav {
+        flex-wrap: nowrap;
+    }
+    .top-navbar .nav-link {
+        padding-inline: .45rem;
+        font-size: .85rem;
+        white-space: nowrap;
+    }
+    .top-navbar .navbar-nav.align-items-center {
+        gap: 1rem;
+    }
+    .top-navbar .nav-link i {
+        margin-inline-end: .25rem !important;
+    }
+
+    .top-navbar .navbar-brand {
+        margin-inline-end: .75rem;
+    }
+        /* toolbar dropdowns (language, user menu): closed by default, open on hover */
+        .top-navbar .navbar-nav.align-items-center .dropdown {
+            position: relative;
+        }
+
+            .top-navbar .navbar-nav.align-items-center .dropdown > .dropdown-menu {
+                display: none;
+                position: absolute;
+                top: 100%;
+                margin-top: 0;
+                inset-inline-start: auto;
+                inset-inline-end: 0; /* open towards the screen, not off the right edge */
+            }
+
+            .top-navbar .navbar-nav.align-items-center .dropdown:hover > .dropdown-menu {
+                display: block;
+            }
+.dropdown-submenu {
+    position: relative;
+}
+
+    .dropdown-submenu > .dropdown-menu {
+        top: 0;
+        inset-inline-start: 100%;
+        margin-top: -1px;
+    }
+
+    .dropdown-submenu:hover > .dropdown-menu {
+        display: block;
+    }
+/*.lpx-footbar-copyright{
+    display:none !important;
+}*/
+.lpx-footbar-container {
+    display: none !important;
+}
+/* Account pages (login, register, ...): give the white cards something to stand out against */
+body:not(.abp-application-layout) {
+    background-color: #f4f6fa;
+}
+
+    body:not(.abp-application-layout) .card {
+        border: 1px solid #dfe3ea;
+        box-shadow: 0 2px 8px rgba(22, 32, 56, .08);
+    }

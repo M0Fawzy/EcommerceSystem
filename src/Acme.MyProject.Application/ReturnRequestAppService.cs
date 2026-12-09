@@ -66,6 +66,11 @@ namespace Acme.MyProject
             {
                 throw new UserFriendlyException("Only accepted orders can be returned");
             }
+            // an order handled by a delegate must have been delivered before it can be returned
+            if (order.DeliveryAgentId != null && order.DeliveryStatus != DeliveryStatus.Delivered)
+            {
+                throw new UserFriendlyException("Only delivered orders can be returned");
+            }
             if (await _returnRepository.AnyAsync(r => r.OrderId == orderId && r.Status != ReturnStatus.Rejected))
             {
                 throw new UserFriendlyException("A return was already requested for this order");

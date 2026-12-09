@@ -89,7 +89,8 @@
     "Menu:Inventory": "Inventory",
     "Menu:Offers": "Offers",
     "Menu:StockMovements": "Stock Movements",
-
+    "Menu:Delegates": "Delegates",
+    "Menu:Deliveries": "My Deliveries",
     "Orders:Return": "Return",
     "Orders:ReturnStatus:Pending": "Return requested",
     "Orders:ReturnStatus:Accepted": "Returned",

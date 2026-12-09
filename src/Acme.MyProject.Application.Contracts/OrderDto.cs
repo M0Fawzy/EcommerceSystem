@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using Volo.Abp.Application.Dtos;
+using static Acme.MyProject.Entities.Enum;
 using static Acme.MyProject.Entities.Order;
 
 namespace Acme.MyProject
@@ -19,6 +20,10 @@ namespace Acme.MyProject
         public Status OrderStatus { get; set; }
         public string? CarrierName { get; set; }
         public string? CarrierPhone { get; set; }
+        public int? DeliveryAgentId { get; set; }
+        public string? DeliveryAgentName { get; set; }
+        public string? DeliveryAgentPhone { get; set; }
+        public DeliveryStatus DeliveryStatus { get; set; }
         public List<OrderProductDto>? ProductInfo { get; set; }
 
     }

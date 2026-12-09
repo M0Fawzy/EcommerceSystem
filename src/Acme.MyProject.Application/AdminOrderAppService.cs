@@ -23,15 +23,16 @@ namespace Acme.MyProject
         private readonly StockMovementRecorder _stockMovementRecorder;
         private readonly WalletRecorder _walletRecorder;
         private readonly IRepository<Carrier, int> _carrierRepository;
+        private readonly IRepository<DeliveryAgent, int> _agentRepository;
 
-        public AdminOrderAppService(IRepository<Order, int> orderRepository, IRepository<Inventory, int> InventoryRepository, StockMovementRecorder stockMovementRecorder, WalletRecorder walletRecorder,IRepository<Carrier, int> carrierRepository)
+        public AdminOrderAppService(IRepository<Order, int> orderRepository, IRepository<Inventory, int> InventoryRepository, StockMovementRecorder stockMovementRecorder, WalletRecorder walletRecorder,IRepository<Carrier, int> carrierRepository, IRepository<DeliveryAgent, int> agentRepository)
         {
             _OrderRepository = orderRepository;
             _InventoryRepository = InventoryRepository;
             _stockMovementRecorder = stockMovementRecorder;
             _walletRecorder = walletRecorder;
             _carrierRepository = carrierRepository;
-            
+            _agentRepository = agentRepository;
         }
 
 
@@ -39,7 +40,7 @@ namespace Acme.MyProject
         public async Task<OrderDto> GetAsync(int id)
         {
             var queryable = await _OrderRepository.GetQueryableAsync();
-            var order= await queryable.Include(o => o.Carrier).Include(o=>o.OrderProducts).ThenInclude(p=>p.Product).ThenInclude(i=>i.Inventory).Include(o => o.OrderProducts).ThenInclude(p => p.Offer).FirstOrDefaultAsync(i=>i.Id==id);
+            var order= await queryable.Include(o => o.Carrier).Include(o=>o.OrderProducts).ThenInclude(p=>p.Product).ThenInclude(i=>i.Inventory).Include(o => o.OrderProducts).ThenInclude(p => p.Offer).Include(o => o.DeliveryAgent).ThenInclude(a => a.User).FirstOrDefaultAsync(i=>i.Id==id);
             if (order == null)
             {
                 throw new EntityNotFoundException(typeof(Order), id);
@@ -55,15 +56,21 @@ namespace Acme.MyProject
             var orders = await queryable
                 .Include(o => o.Carrier)
                 .Include(o => o.OrderProducts).ThenInclude(p => p.Product)
-                .Include(o => o.OrderProducts).ThenInclude(p => p.Offer)
+                .Include(o => o.OrderProducts).ThenInclude(p => p.Offer).Include(o => o.DeliveryAgent).ThenInclude(a => a.User)
                 .OrderBy(o => o.OrderStatus == Order.Status.Pending ? 0 : 1)
                 .ThenBy(o => o.Date).ThenBy(o => o.Id)      // Id makes the order stable between pages
                 .Skip(input.SkipCount).Take(input.MaxResultCount)
                 .ToListAsync();
             return new PagedResultDto<OrderDto>(total, ObjectMapper.Map<List<Order>, List<OrderDto>>(orders));
         }
-        public async Task AcceptAsync(int id, int carrierId)
+        public async Task AcceptAsync(int id, int? carrierId, int? deliveryAgentId)
         {
+            // exactly one way of delivering
+            if ((carrierId == null) == (deliveryAgentId == null))
+            {
+                throw new UserFriendlyException("Choose either a carrier or a delegate");
+            }
+
             var queryable = await _OrderRepository.GetQueryableAsync();
             var order = await queryable
                 .Include(o => o.OrderProducts).ThenInclude(p => p.Product).ThenInclude(i => i.Inventory)
@@ -78,10 +85,21 @@ namespace Acme.MyProject
             }
 
             // validate before anything is written
-            var carrier = await _carrierRepository.FindAsync(carrierId);
-            if (carrier == null || !carrier.IsActive)
+            if (carrierId != null)
             {
-                throw new UserFriendlyException("Choose an active shipping carrier");
+                var carrier = await _carrierRepository.FindAsync(carrierId.Value);
+                if (carrier == null || !carrier.IsActive)
+                {
+                    throw new UserFriendlyException("Choose an active shipping carrier");
+                }
+            }
+            else
+            {
+                var agent = await _agentRepository.FindAsync(deliveryAgentId!.Value);
+                if (agent == null || !agent.IsActive)
+                {
+                    throw new UserFriendlyException("Choose an active delegate");
+                }
             }
 
             var lines = order.OrderProducts
@@ -101,6 +119,12 @@ namespace Acme.MyProject
                 order.Id);
 
             order.CarrierId = carrierId;
+            order.DeliveryAgentId = deliveryAgentId;
+            if (deliveryAgentId != null)
+            {
+                order.DeliveryStatus = DeliveryStatus.Assigned;
+                order.AssignedAt = DateTime.Now;
+            }
             order.OrderStatus = Order.Status.Accepted;
             await _OrderRepository.UpdateAsync(order, autoSave: true);
         }

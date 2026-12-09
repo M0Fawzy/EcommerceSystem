@@ -13,6 +13,7 @@ using Volo.Abp.OpenIddict.EntityFrameworkCore;
 using Volo.Abp.PermissionManagement.EntityFrameworkCore;
 using Volo.Abp.SettingManagement.EntityFrameworkCore;
 using Volo.Abp.TenantManagement;
+
 using Volo.Abp.TenantManagement.EntityFrameworkCore;
 
 namespace Acme.MyProject.EntityFrameworkCore;
@@ -49,6 +50,9 @@ public class MyProjectDbContext :
     public DbSet<Carrier> Carriers { get; set; }
     public DbSet<Wallet> Wallets { get; set; }
     public DbSet<WalletTransaction> WalletTransactions { get; set; }
+    public DbSet<DeliveryAgent> DeliveryAgents { get; set; }
+    public DbSet<AgentHandover> AgentHandovers { get; set; }
+
     /* Notice: We only implemented IIdentityDbContext and ITenantManagementDbContext
      * and replaced them for this DbContext. This allows you to perform JOIN
      * queries for the entities of these modules over the repositories easily. You
@@ -278,6 +282,28 @@ public class MyProjectDbContext :
         {
             entity.HasOne(t => t.Wallet).WithMany(w => w.Transactions)
                 .HasForeignKey(t => t.WalletId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<DeliveryAgent>(entity =>
+        {
+            entity.Property(a => a.Vehicle).HasMaxLength(DeliveryAgentConsts.MaxVehicleLength);
+            entity.Property(a => a.PlateNumber).HasMaxLength(DeliveryAgentConsts.MaxPlateLength);
+            entity.HasIndex(a => a.UserId).IsUnique();
+            entity.HasOne(a => a.User).WithMany().HasForeignKey(a => a.UserId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<AgentHandover>(entity =>
+        {
+            entity.Property(h => h.Note).HasMaxLength(DeliveryAgentConsts.MaxNoteLength);
+            entity.HasOne(h => h.DeliveryAgent).WithMany(a => a.Handovers)
+                .HasForeignKey(h => h.DeliveryAgentId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<Order>(entity =>
+        {
+            entity.Property(o => o.FailureReason).HasMaxLength(DeliveryAgentConsts.MaxReasonLength);
+            entity.HasOne(o => o.DeliveryAgent).WithMany(a => a.Orders)
+                .HasForeignKey(o => o.DeliveryAgentId).OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

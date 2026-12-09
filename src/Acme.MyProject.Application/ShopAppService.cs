@@ -326,7 +326,35 @@ namespace Acme.MyProject
                 .Skip(input.SkipCount).Take(input.MaxResultCount)
                 .ToListAsync();
 
-            return new PagedResultDto<ProductDto>(totalCount, ObjectMapper.Map<List<Product>, List<ProductDto>>(products));
+            var dtos = ObjectMapper.Map<List<Product>, List<ProductDto>>(products);
+
+            // ratings for the products on this page only: one query, not one per product
+            var productIds = products.Select(p => p.Id).ToList();
+            var answerQuery = await _AnswerRepository.GetQueryableAsync();
+            var stats = await answerQuery
+                .Where(a => a.RatingValue != null
+                         && a.Question.Type == QuestionType.Rating
+                         && productIds.Contains(a.Question.ProductId))
+                .GroupBy(a => a.Question.ProductId)
+                .Select(g => new
+                {
+                    ProductId = g.Key,
+                    Count = g.Count(),
+                    Average = g.Average(a => a.RatingValue)
+                })
+                .ToListAsync();
+
+            foreach (var dto in dtos)
+            {
+                var s = stats.FirstOrDefault(x => x.ProductId == dto.Id);
+                if (s != null)
+                {
+                    dto.RatingCount = s.Count;
+                    dto.AverageRating = Math.Round(s.Average ?? 0, 1);   // one decimal, like the details page
+                }
+            }
+
+            return new PagedResultDto<ProductDto>(totalCount, dtos);
         }
         [AllowAnonymous]
         public async Task<int> SetCartQuantityAsync(int productid, int quantity)

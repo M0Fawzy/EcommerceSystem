@@ -1,0 +1,64 @@
+﻿@addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
+@addTagHelper *, Volo.Abp.AspNetCore.Mvc.UI
+@addTagHelper *, Volo.Abp.AspNetCore.Mvc.UI.Bundling
+@using System.Globalization
+@using Volo.Abp.AspNetCore.Mvc.UI.Bundling
+@using Volo.Abp.AspNetCore.Mvc.UI.Theme.LeptonXLite.Bundling
+@using Volo.Abp.AspNetCore.Mvc.UI.Theme.Shared.Toolbars
+@using Volo.Abp.Ui.Branding
+@using Volo.Abp.UI.Navigation
+@inject IMenuManager MenuManager
+@inject IToolbarManager ToolbarManager
+@inject IBrandingProvider Branding
+@{
+    Layout = null;
+    var menu = await MenuManager.GetMainMenuAsync();
+    var toolbar = await ToolbarManager.GetAsync(StandardToolbars.Main);
+    var rtl = CultureInfo.CurrentCulture.TextInfo.IsRightToLeft;
+}
+<!DOCTYPE html>
+<html lang="@CultureInfo.CurrentCulture.Name" dir="@(rtl ? "rtl" : "ltr")">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@(ViewData["Title"] ?? Branding.AppName)</title>
+    <abp-style-bundle name="@LeptonXLiteThemeBundles.Styles.Global" />
+    @await RenderSectionAsync("styles", false)
+</head>
+<body class="abp-application-layout">
+    <nav id="mainNavbar" class="navbar navbar-expand-lg navbar-dark top-navbar">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="/">@Branding.AppName</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse"
+                    data-bs-target="#navContent" aria-controls="navContent" aria-expanded="false">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+
+            <div class="collapse navbar-collapse" id="navContent">
+                <ul class="navbar-nav me-auto">
+                    @foreach (var item in menu.Items.Where(i => !i.IsLeaf || i.Url != null))
+                    {
+                        <partial name="~/Themes/LeptonXLite/Layouts/Application/_NavItem.cshtml" model="item" />
+                    }
+                </ul>
+
+                <ul class="navbar-nav align-items-center">
+                    @foreach (var toolbarItem in toolbar.Items)
+                    {
+                        <li class="nav-item">
+                            @await Component.InvokeAsync(toolbarItem.ComponentType)
+                        </li>
+                    }
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container-fluid py-3">
+        @RenderBody()
+    </main>
+
+    <abp-script-bundle name="@LeptonXLiteThemeBundles.Scripts.Global" />
+    @await RenderSectionAsync("scripts", false)
+</body>
+</html>

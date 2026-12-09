@@ -50,6 +50,7 @@ namespace Acme.MyProject.Web.Pages
             {
                 var hasReturn = returns.TryGetValue(o.Id, out var returnStatus);
                 var accepted = o.OrderStatus == Order.Status.Accepted;
+                var delivered = o.DeliveryAgentId == null || o.DeliveryStatus == DeliveryStatus.Delivered;
                 return new
                 {
                     id = o.Id,
@@ -58,6 +59,7 @@ namespace Acme.MyProject.Web.Pages
                     phoneNumber = o.PhoneNumber,
                     address = o.Address,
                     mapLink = o.MapLink,
+
                     payment = o.Payment,
                     lines = (o.ProductInfo ?? new List<OrderProductDto>()).Select(k => new
                     {
@@ -70,7 +72,7 @@ namespace Acme.MyProject.Web.Pages
                     status = L["Orders:Status:" + o.OrderStatus].Value,
                     statusKey = o.OrderStatus.ToString().ToLower(),
                     returnText = accepted && hasReturn ? L["Orders:ReturnStatus:" + returnStatus].Value : null,
-                    canReturn = accepted && (!hasReturn || returnStatus == ReturnStatus.Rejected),
+                    canReturn = accepted && delivered && (!hasReturn || returnStatus == ReturnStatus.Rejected),
                     returnLabel = L["Orders:Return"].Value
                 };
             });

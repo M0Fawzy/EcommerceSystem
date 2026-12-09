@@ -15,7 +15,8 @@ public partial class ProductToProductDtoMapper : MapperBase<Product, ProductDto>
     [MapProperty(nameof(Product.CategoryProducts), nameof(ProductDto.CategoryIds))]
     [MapProperty(nameof(Product.OfferProducts), nameof(ProductDto.OfferNames))]
     [MapProperty(nameof(Product.OfferProducts), nameof(ProductDto.OfferIds))]
-
+    [MapperIgnoreTarget(nameof(ProductDto.AverageRating))]
+    [MapperIgnoreTarget(nameof(ProductDto.RatingCount))]
 
 
     [MapProperty(new[] { nameof(Product.Inventory), nameof(Inventory.CurrentStock) }, new[] { nameof(ProductDto.CurrentStock) })]
@@ -130,6 +131,8 @@ public partial class OrderToOrderDtoMapper : MapperBase<Order, OrderDto>
     [MapProperty(nameof(Order.OrderProducts), nameof(OrderDto.ProductInfo))]
     [MapProperty(new[] { nameof(Order.Carrier), nameof(Carrier.Name) }, new[] { nameof(OrderDto.CarrierName) })]
     [MapProperty(new[] { nameof(Order.Carrier), nameof(Carrier.Phone) }, new[] { nameof(OrderDto.CarrierPhone) })]
+    [MapProperty(new[] { nameof(Order.DeliveryAgent), nameof(DeliveryAgent.User), nameof(IdentityUser.UserName) }, new[] { nameof(OrderDto.DeliveryAgentName) })]
+    [MapProperty(new[] { nameof(Order.DeliveryAgent), nameof(DeliveryAgent.User), nameof(IdentityUser.PhoneNumber) }, new[] { nameof(OrderDto.DeliveryAgentPhone) })]
     public override partial OrderDto Map(Order source);
     public override partial void Map(Order source, OrderDto destination);
 

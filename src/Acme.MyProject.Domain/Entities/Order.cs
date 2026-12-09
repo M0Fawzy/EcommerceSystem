@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Text;
 using Volo.Abp.Domain.Entities;
+using static Acme.MyProject.Entities.Enum;
 using Volo.Abp.MultiTenancy;
 
 namespace Acme.MyProject.Entities
@@ -19,6 +20,13 @@ namespace Acme.MyProject.Entities
         public string? MapLink { get; set; }
         public int? CarrierId { get; set; }
         public Carrier? Carrier { get; set; }
+        public int? DeliveryAgentId { get; set; }
+        public DeliveryAgent? DeliveryAgent { get; set; }
+        public DeliveryStatus DeliveryStatus { get; set; }     // None for carrier orders
+        public DateTime? AssignedAt { get; set; }
+        public DateTime? CompletedAt { get; set; }
+        public int CollectedAmount { get; set; }                // cash the delegate collected
+        public string? FailureReason { get; set; }
         public Status OrderStatus { get; set; }
         public List<OrderProduct>? OrderProducts { get; set; }
         public enum Status

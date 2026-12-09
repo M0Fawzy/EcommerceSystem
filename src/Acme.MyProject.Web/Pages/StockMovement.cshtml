@@ -28,8 +28,8 @@
     </div>
 </form>
 
-<table class="table mt-3">
-    <thead style="background-color:#eef2ff">
+<table class=" table table-striped">
+    <thead >
         <tr><th>Date</th><th>Product</th><th>Warehouse</th><th>Type</th><th>Change</th><th>By</th><th>Order</th></tr>
     </thead>
     <tbody id="movementRows"></tbody>
@@ -46,7 +46,7 @@
             <div class="modal-body">
                 <div id="orderModalError" class="text-danger"></div>
                 <dl class="row mb-3" id="orderInfo"></dl>
-                <table class="table mb-0">
+                <table class=" table table-striped">
                     <thead><tr><th>Product</th><th>Offer</th><th>Quantity</th><th>Price</th></tr></thead>
                     <tbody id="orderLines"></tbody>
                 </table>
@@ -90,6 +90,46 @@
         });
         movementPager.load(1);
 
-        // showOrder: keep your existing function exactly as it is
+        function showOrder(btn) {
+            var info = document.getElementById("orderInfo");
+            var lines = document.getElementById("orderLines");
+            var err = document.getElementById("orderModalError");
+            info.textContent = "";
+            lines.textContent = "";
+            err.textContent = "";
+            document.getElementById("orderModalTitle").textContent = "Order #" + btn.dataset.orderid;
+            bootstrap.Modal.getOrCreateInstance(document.getElementById("orderModal")).show();
+
+            fetch('?handler=Order&id=' + btn.dataset.orderid)
+                .then(function (res) { if (!res.ok) throw new Error(); return res.json(); })
+                .then(function (o) {
+                    [["Date", o.date], ["Customer", o.name], ["Phone", o.phoneNumber], ["Address", o.address],
+                    ["Map link", o.mapLink], ["Payment", o.payment], ["Status", o.status],
+                    ["Carrier", o.carrier], ["Carrier phone", o.carrierPhone]].forEach(function (pair) {
+                        var dt = document.createElement("dt");
+                        dt.className = "col-sm-3";
+                        dt.textContent = pair[0];
+                        var dd = document.createElement("dd");
+                        dd.className = "col-sm-9";
+                        dd.textContent = pair[1] || "";
+                        info.appendChild(dt);
+                        info.appendChild(dd);
+                    });
+                    o.lines.forEach(function (l) {
+                        var tr = document.createElement("tr");
+                        var price = (l.offer && l.price === 0) ? "Included" : l.price;
+                        [l.product, l.offer ? l.offer + " (bundle)" : "", l.quantity, price].forEach(function (v) {
+                            var td = document.createElement("td");
+                            td.textContent = v;
+                            tr.appendChild(td);
+                        });
+                        lines.appendChild(tr);
+                    });
+                })
+                .catch(function (e) {
+                    console.error(e);
+                    err.textContent = "Could not load the order.";
+                });
+        }
     </script>
 }

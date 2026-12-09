@@ -89,6 +89,8 @@
     "Menu:Inventory": "المخزون",
     "Menu:Offers": "العروض",
     "Menu:StockMovements": "حركة المخزون",
+    "Menu:Delegates": "المناديب",
+    "Menu:Deliveries": "توصيلاتي",
     "Orders:Return": "إرجاع",
     "Orders:ReturnStatus:Pending": "تم طلب الإرجاع",
     "Orders:ReturnStatus:Accepted": "تم الإرجاع",

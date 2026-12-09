@@ -18,6 +18,10 @@ public class IndexModel : MyProjectPageModel
         {
             return RedirectToPage("/Product");
         }
+        if (_currentUser.IsInRole("delegate"))
+        {
+            return RedirectToPage("/Deliveries");
+        }
         return RedirectToPage("/Shop");
     }
 }

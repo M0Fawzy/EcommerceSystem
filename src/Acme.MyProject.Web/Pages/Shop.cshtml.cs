@@ -38,6 +38,10 @@ namespace Acme.MyProject.Web.Pages
             {
                 return RedirectToPage("/Product");
             }
+            if(User.IsInRole("delegate"))
+            {
+                return RedirectToPage("/Deliveries");
+            }
             SearchString = searchString;
             await PopulateCategoryListAsync(filterString);
             return Page();
@@ -45,10 +49,12 @@ namespace Acme.MyProject.Web.Pages
 
         public async Task<IActionResult> OnGetDataAsync(string? searchString, int? filterString, int pagenumber = 1)
         {
-            if (User.IsInRole("admin"))
+            if (User.IsInRole("admin") && !User.IsInRole("delegate"))
             {
-                return BadRequest(new { message = "Non Admins Only." });
+                return BadRequest(new { message = "Non Admins and Delegates Only." });
             }
+            
+            
 
             var page = Math.Max(1, pagenumber);
             var result = await _shopAppService.GetListAsync(new GetProductListDto
@@ -73,7 +79,9 @@ namespace Acme.MyProject.Web.Pages
                     description = p.Description,
                     price = p.Price.ToString("0.00") + " " + currency,
                     stock = p.CurrentStock,
-                    qty
+                    qty,
+                    rating = p.AverageRating,
+                    ratingCount = p.RatingCount
                 };
             });
             return PagedJson.Create(items, result.TotalCount, page, PageSize);
@@ -89,9 +97,9 @@ namespace Acme.MyProject.Web.Pages
 
         public async Task<IActionResult> OnPostAddCartAsync(int id, int quantity)
         {
-            if (User.IsInRole("admin"))
+            if (User.IsInRole("admin") && !User.IsInRole("delegate"))
             {
-                return BadRequest(new { message = "Non Admins Only." });
+                return BadRequest(new { message = "Non Admins and Delegates Only." });
             }
             try
             {
@@ -108,9 +116,9 @@ namespace Acme.MyProject.Web.Pages
 
         public async Task<IActionResult> OnPostSetCartQuantityAsync(int id, int quantity)
         {
-            if (User.IsInRole("admin"))
+            if (User.IsInRole("admin") && !User.IsInRole("delegate"))
             {
-                return BadRequest(new { message = "Non Admins Only." });
+                return BadRequest(new { message = "Non Admins and Delegates Only." });
             }
             try
             {
@@ -127,9 +135,9 @@ namespace Acme.MyProject.Web.Pages
 
         public async Task<IActionResult> OnPostAddOfferCartAsync(int OfferId, int quantity)
         {
-            if (User.IsInRole("admin"))
+            if (User.IsInRole("admin") && !User.IsInRole("delegate"))
             {
-                return BadRequest(new { message = "Non Admins Only." });
+                return BadRequest(new { message = "Non Admins and Delegates Only." });
             }
             try
             {

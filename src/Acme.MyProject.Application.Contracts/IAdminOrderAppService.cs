@@ -11,7 +11,7 @@ namespace Acme.MyProject
     {
         Task<PagedResultDto<OrderDto>> GetListAsync(PagedAndSortedResultRequestDto input);
         Task<OrderDto> GetAsync(int id);
-        Task AcceptAsync(int id, int carrierId);
+        Task AcceptAsync(int id, int? carrierId, int? deliveryAgentId);
         Task RejectAsync(int id);
 
     }

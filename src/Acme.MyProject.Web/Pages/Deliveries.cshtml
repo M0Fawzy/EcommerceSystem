@@ -1,0 +1,212 @@
+﻿@page
+@model Acme.MyProject.Web.Pages.DeliveriesModel
+@using Microsoft.AspNetCore.Mvc.Localization
+@using Acme.MyProject.Localization
+@inject IHtmlLocalizer<MyProjectResource> L
+@{
+    ViewData["Title"] = "My deliveries";
+}
+@Html.AntiForgeryToken()
+<h1>@L["Menu:Deliveries"]</h1>
+<h5 class="mb-3">Cash in hand: @Model.Balance @L["Shop:Currency"]</h5>
+
+<div class="btn-group mb-3" id="deliveryTabs">
+    <button type="button" class="btn btn-brand" data-completed="">Active</button>
+    <button type="button" class="btn btn-brand-outline" data-completed="true">Completed</button>
+</div>
+<div id="deliveryAlert"></div>
+
+<table class=" table table-striped">
+    <thead>
+        <tr><th>Order</th><th>Customer</th><th>Address</th><th>Items</th><th>Payment</th><th>Status</th><th>Actions</th></tr>
+    </thead>
+    <tbody id="deliveryRows"></tbody>
+</table>
+<div id="deliveryPager" class="pager"></div>
+
+<div class="modal fade" id="actionModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="actionTitle"></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p id="actionMessage"></p>
+                <div id="actionReasonBox" class="d-none">
+                    <textarea id="actionReason" class="form-control" rows="3" placeholder="Reason"
+                              maxlength="@Acme.MyProject.DeliveryAgentConsts.MaxReasonLength"></textarea>
+                </div>
+                <div id="actionError" class="text-danger mt-2"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-success" id="actionConfirm">Confirm</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .table thead {
+        --bs-table-bg: #eef2ff;
+    }
+
+        .table thead th {
+            font-weight: bold;
+        }
+
+    .status-assigned, .status-outfordelivery, .status-delivered, .status-failed {
+        color: #fff;
+        padding: 2px 10px;
+        border-radius: 12px;
+    }
+
+    .status-assigned {
+        background-color: var(--c-accent);
+    }
+
+    .status-outfordelivery {
+        background-color: var(--c-ink);
+    }
+
+    .status-delivered {
+        background-color: var(--c-primary);
+    }
+
+    .status-failed {
+        background-color: var(--c-danger);
+    }
+</style>
+
+@section Scripts {
+    <script src="~/js/pager.js" asp-append-version="true"></script>
+    <script>
+        var showCompleted = false;
+        var pending = null;                       // { handler, id }
+        var modalEl = document.getElementById('actionModal');
+
+        function token() {
+            return document.querySelector('input[name="__RequestVerificationToken"]').value;
+        }
+
+        function post(handler, id, body) {
+            return fetch('?handler=' + handler + '&id=' + id, {
+                method: 'POST',
+                headers: { 'RequestVerificationToken': token() },
+                body: body || null
+            }).then(function (res) {
+                if (res.ok) return;
+                return res.json().catch(function () { return {}; }).then(function (err) {
+                    throw new Error(err.message || 'Something went wrong.');
+                });
+            });
+        }
+
+        function showAlert(message) {
+            var box = document.getElementById('deliveryAlert');
+            box.innerHTML = '<div class="alert alert-danger alert-dismissible fade show" role="alert"></div>';
+            box.firstChild.textContent = message;
+            box.firstChild.insertAdjacentHTML('beforeend', '<button type="button" class="btn-close" data-bs-dismiss="alert"></button>');
+        }
+
+        function openAction(handler, d) {
+            pending = { handler: handler, id: d.orderId };
+            var fail = handler === 'Failed';
+            document.getElementById('actionTitle').textContent = fail ? 'Delivery failed' : 'Confirm delivery';
+            document.getElementById('actionMessage').textContent = fail
+                ? 'Why could order #' + d.orderId + ' not be delivered? The goods go back to stock.'
+                : 'Order #' + d.orderId + ' delivered.' + (d.toCollect > 0 ? ' Cash collected from the customer: ' + d.toCollect + '.' : '');
+            document.getElementById('actionReasonBox').classList.toggle('d-none', !fail);
+            document.getElementById('actionReason').value = '';
+            document.getElementById('actionError').textContent = '';
+            bootstrap.Modal.getOrCreateInstance(modalEl).show();
+        }
+
+        document.getElementById('actionConfirm').addEventListener('click', function () {
+            var btn = this;
+            var body = null;
+            if (pending.handler === 'Failed') {
+                var reason = document.getElementById('actionReason').value.trim();
+                if (!reason) {
+                    document.getElementById('actionError').textContent = 'Please write the reason';
+                    return;
+                }
+                body = new URLSearchParams({ reason: reason });
+            }
+            btn.disabled = true;
+            post(pending.handler, pending.id, body)
+                .then(function () {
+                    bootstrap.Modal.getInstance(modalEl).hide();
+                    deliveryPager.reload();
+                })
+                .catch(function (err) { document.getElementById('actionError').textContent = err.message; })
+                .finally(function () { btn.disabled = false; });
+        });
+
+        var deliveryPager = createPager({
+            url: '?handler=Data', tbody: 'deliveryRows', pager: 'deliveryPager', colspan: 7, empty: 'No deliveries',
+            extra: function () { return { completed: showCompleted ? 'true' : '' }; },
+            renderRow: function (d) {
+                var e = pagerUi.el, td = pagerUi.td;
+
+                var customer = e('td', null, d.customer, e('br'), e('a', { href: 'tel:' + d.phone, text: d.phone }));
+
+                var address = e('td', null, d.address);
+                if (/^https?:\/\//i.test(d.mapLink || '')) {       // only real links: the map link is typed by the customer
+                    address.appendChild(e('br'));
+                    address.appendChild(e('a', { href: d.mapLink, target: '_blank', rel: 'noopener', text: 'Open map' }));
+                }
+
+                var items = e('td');
+                d.lines.forEach(function (l) { items.appendChild(e('div', { text: l })); });
+
+                var payment = e('td', null, d.payment);
+                if (d.toCollect > 0) {
+                    payment.appendChild(e('div', { class: 'fw-bold', text: 'Collect ' + d.toCollect }));
+                }
+
+                var status = e('td', null, e('span', { class: 'status-' + d.statusKey, text: d.status }));
+                if (d.reason) status.appendChild(e('div', null, e('small', { class: 'text-muted', text: d.reason })));
+
+                var actions = e('td');
+                if (d.canStart) {
+                    actions.appendChild(e('button', {
+                        type: 'button', class: 'btn btn-brand btn-sm', text: 'Start',
+                        onclick: function () {
+                            post('Start', d.orderId).then(function () { deliveryPager.reload(); })
+                                .catch(function (err) { showAlert(err.message); });
+                        }
+                    }));
+                }
+                if (d.canFinish) {
+                    actions.appendChild(document.createTextNode(' '));
+                    actions.appendChild(e('button', {
+                        type: 'button', class: 'btn btn-success btn-sm', text: 'Delivered',
+                        onclick: function () { openAction('Delivered', d); }
+                    }));
+                    actions.appendChild(document.createTextNode(' '));
+                    actions.appendChild(e('button', {
+                        type: 'button', class: 'btn btn-danger btn-sm', text: 'Failed',
+                        onclick: function () { openAction('Failed', d); }
+                    }));
+                }
+
+                return e('tr', null, td('#' + d.orderId), customer, address, items, payment, status, actions);
+            }
+        });
+
+        document.querySelectorAll('#deliveryTabs button').forEach(function (b) {
+            b.addEventListener('click', function () {
+                showCompleted = this.dataset.completed === 'true';
+                document.querySelectorAll('#deliveryTabs button').forEach(function (x) {
+                    var active = x === b;
+                    x.classList.toggle('btn-brand', active);
+                    x.classList.toggle('btn-brand-outline', !active);
+                });
+                deliveryPager.load(1);
+            });
+        });
+        deliveryPager.load(1);
+    </script>
+}

@@ -8,7 +8,7 @@
 <h1>Logs Details</h1>
 <a asp-page="/Logs" class="btn btn-brand-outline">Back</a>
 
-<table class="table mt-3">
+<table class=" table table-striped">
     <tr><th>User</th><td>@(Model.Log.Username ?? "-")</td></tr>
     <tr><th>Time</th><td>@Model.Log.ExecutionTime</td></tr>
     <tr><th>Duration</th><td>@Model.Log.ExecutionDuration ms</td></tr>

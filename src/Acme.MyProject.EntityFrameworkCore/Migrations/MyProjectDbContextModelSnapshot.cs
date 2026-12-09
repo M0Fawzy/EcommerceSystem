@@ -24,6 +24,41 @@ namespace Acme.MyProject.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("Acme.MyProject.Entities.AgentHandover", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Amount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("Date")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("DeliveryAgentId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid?>("RecordedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("TenantId");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeliveryAgentId");
+
+                    b.ToTable("AgentHandovers");
+                });
+
             modelBuilder.Entity("Acme.MyProject.Entities.Answer", b =>
                 {
                     b.Property<int>("Id")
@@ -188,6 +223,40 @@ namespace Acme.MyProject.Migrations
                     b.ToTable("CategoryProducts");
                 });
 
+            modelBuilder.Entity("Acme.MyProject.Entities.DeliveryAgent", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("PlateNumber")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("TenantId");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Vehicle")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId")
+                        .IsUnique();
+
+                    b.ToTable("DeliveryAgents");
+                });
+
             modelBuilder.Entity("Acme.MyProject.Entities.Inventory", b =>
                 {
                     b.Property<int>("Id")
@@ -300,8 +369,17 @@ namespace Acme.MyProject.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<DateTime?>("AssignedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<int?>("CarrierId")
                         .HasColumnType("int");
+
+                    b.Property<int>("CollectedAmount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("datetime2");
 
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
@@ -313,10 +391,20 @@ namespace Acme.MyProject.Migrations
                     b.Property<DateTime>("Date")
                         .HasColumnType("datetime2");
 
+                    b.Property<int?>("DeliveryAgentId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DeliveryStatus")
+                        .HasColumnType("int");
+
                     b.Property<string>("ExtraProperties")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("ExtraProperties");
+
+                    b.Property<string>("FailureReason")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<string>("MapLink")
                         .HasColumnType("nvarchar(max)");
@@ -346,6 +434,8 @@ namespace Acme.MyProject.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CarrierId");
+
+                    b.HasIndex("DeliveryAgentId");
 
                     b.ToTable("Orders");
                 });
@@ -2650,6 +2740,17 @@ namespace Acme.MyProject.Migrations
                     b.ToTable("AbpTenantConnectionStrings", (string)null);
                 });
 
+            modelBuilder.Entity("Acme.MyProject.Entities.AgentHandover", b =>
+                {
+                    b.HasOne("Acme.MyProject.Entities.DeliveryAgent", "DeliveryAgent")
+                        .WithMany("Handovers")
+                        .HasForeignKey("DeliveryAgentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("DeliveryAgent");
+                });
+
             modelBuilder.Entity("Acme.MyProject.Entities.Answer", b =>
                 {
                     b.HasOne("Acme.MyProject.Entities.Question", "Question")
@@ -2723,6 +2824,17 @@ namespace Acme.MyProject.Migrations
                     b.Navigation("Product");
                 });
 
+            modelBuilder.Entity("Acme.MyProject.Entities.DeliveryAgent", b =>
+                {
+                    b.HasOne("Volo.Abp.Identity.IdentityUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("Acme.MyProject.Entities.Inventory", b =>
                 {
                     b.HasOne("Acme.MyProject.Entities.Product", "Product")
@@ -2760,7 +2872,14 @@ namespace Acme.MyProject.Migrations
                         .HasForeignKey("CarrierId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("Acme.MyProject.Entities.DeliveryAgent", "DeliveryAgent")
+                        .WithMany("Orders")
+                        .HasForeignKey("DeliveryAgentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Carrier");
+
+                    b.Navigation("DeliveryAgent");
                 });
 
             modelBuilder.Entity("Acme.MyProject.Entities.OrderProduct", b =>
@@ -3124,6 +3243,13 @@ namespace Acme.MyProject.Migrations
                     b.Navigation("CategoryProducts");
 
                     b.Navigation("ParentCategories");
+                });
+
+            modelBuilder.Entity("Acme.MyProject.Entities.DeliveryAgent", b =>
+                {
+                    b.Navigation("Handovers");
+
+                    b.Navigation("Orders");
                 });
 
             modelBuilder.Entity("Acme.MyProject.Entities.Offer", b =>

@@ -15,8 +15,8 @@
 }
 @Html.AntiForgeryToken()
 <h1>@L["Menu:Orders"]</h1>
-<table class="table mt-3">
-    <thead style="background-color:#eef2ff">
+<table class=" table table-striped">
+    <thead >
         <tr>
             <th>
                 Date
@@ -116,8 +116,21 @@ else
             </div>
             <div class="modal-body">
                 <input type="hidden" name="id" id="acceptId" />
-                <select name="carrierId" asp-items="Model.CarrierList" class="form-select" required>
+                <div id="deliveryChoice" class="mb-3">
+                    <div class="form-check form-check-inline">
+                        <input class="form-check-input" type="radio" name="deliveryMode" id="modeCarrier" value="carrier" checked />
+                        <label class="form-check-label" for="modeCarrier">Carrier</label>
+                    </div>
+                    <div class="form-check form-check-inline">
+                        <input class="form-check-input" type="radio" name="deliveryMode" id="modeAgent" value="agent" />
+                        <label class="form-check-label" for="modeAgent">Delegate</label>
+                    </div>
+                </div>
+                <select name="carrierId" id="carrierSelect" asp-items="Model.CarrierList" class="form-select" required>
                     <option value="">-- Choose carrier --</option>
+                </select>
+                <select name="deliveryAgentId" id="agentSelect" asp-items="Model.AgentList" class="form-select d-none" disabled>
+                    <option value="">-- Choose delegate --</option>
                 </select>
             </div>
             <div class="modal-footer">
@@ -156,10 +169,30 @@ else
 
 @section Scripts {
     <script>
+        function applyMode() {
+            var agent = document.getElementById('modeAgent').checked;
+            var carrierSel = document.getElementById('carrierSelect');
+            var agentSel = document.getElementById('agentSelect');
+            carrierSel.classList.toggle('d-none', agent);
+            carrierSel.disabled = agent;
+            carrierSel.required = !agent;
+            agentSel.classList.toggle('d-none', !agent);
+            agentSel.disabled = !agent;
+            agentSel.required = agent;
+        }
+        document.querySelectorAll('input[name="deliveryMode"]').forEach(function (r) {
+            r.addEventListener('change', applyMode);
+        });
+
         function setAccept(btn) {
             document.getElementById("acceptId").value = btn.dataset.id;
             document.getElementById("acceptForm").action = '?handler=' + btn.dataset.handler;
-            document.querySelector("#acceptForm select").selectedIndex = 0;
+            // returns are carrier-only, so the choice is hidden for them
+            document.getElementById('deliveryChoice').classList.toggle('d-none', btn.dataset.handler === 'AcceptReturn');
+            document.getElementById('modeCarrier').checked = true;
+            document.getElementById('carrierSelect').selectedIndex = 0;
+            document.getElementById('agentSelect').selectedIndex = 0;
+            applyMode();
         }
     </script>
     <script src="~/js/pager.js" asp-append-version="true"></script>
@@ -184,6 +217,9 @@ else
                     price.appendChild(document.createTextNode(l.price)); price.appendChild(e('br'));
                 });
                 var status = e('td', null, e('span', { class: 'status-' + o.statusKey, text: o.status }));
+                if (o.deliveryStatus) {
+                    status.appendChild(e('div', null, e('small', { class: 'text-muted', text: o.deliveryStatus })));
+                }
                 if (o.isPending) {
                     status.appendChild(e('br'));
                     status.appendChild(e('button', {
@@ -193,7 +229,7 @@ else
                     status.appendChild(rejectForm(o.id));
                 }
                 return e('tr', null, td(o.date), td(o.name), td(o.phoneNumber), td(o.address), td(o.mapLink),
-                    td(o.payment), products, qty, price, td(o.carrier), status);
+                    td(o.payment), products, qty, price, td(o.carrier || (o.agent ? 'Delegate: ' + o.agent : '')), status);
             }
         });
         orderPager.load(1);

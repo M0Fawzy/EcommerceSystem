@@ -67,7 +67,7 @@
 
             var params = new URLSearchParams();
             params.set('pagenumber', page);
-            params.set('pagesize', cfg.pageSize || 5);
+            params.set('pagesize', cfg.pageSize || 8);
             var extra = cfg.extra ? cfg.extra() : {};
             Object.keys(extra).forEach(function (k) { if (extra[k]) params.set(k, extra[k]); });
             if (search && search.value.trim()) params.set('searchString', search.value.trim());

@@ -20,7 +20,8 @@ namespace Acme.MyProject.Entities
             Issue,
             Return,
             Adjustment,
-            Transfer
+            Transfer,
+            DeliveryFailed
         }
 
         public enum ReturnReason
@@ -37,5 +38,6 @@ namespace Acme.MyProject.Entities
             Payment,
             Reversal
         }
+        public enum DeliveryStatus { None, Assigned, OutForDelivery, Delivered, Failed }
     }
 }
