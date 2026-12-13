@@ -1,0 +1,161 @@
+﻿@page
+@model Acme.MyProject.Web.Pages.SuppliersModel
+@using Microsoft.AspNetCore.Mvc.Localization
+@using Acme.MyProject.Localization
+@inject IHtmlLocalizer<MyProjectResource> L
+@{
+    ViewData["Title"] = "Suppliers";
+}
+
+@if (Model.Error != null)
+{
+    <div class="alert alert-danger">@Model.Error</div>
+}
+<div class="d-flex justify-content-between align-items-center">
+    <h1>@L["Menu:Suppliers"]</h1>
+    <button type="button" style="border-radius:20px" class="btn btn-brand-outline" data-bs-toggle="modal" data-bs-target="#createModal">
+        <i class="bi bi-plus"></i> Add Supplier
+    </button>
+</div>
+
+<table class=" table table-striped">
+    <thead>
+        <tr><th>Name</th><th>Phone</th><th>Active</th><th>We owe</th><th>Actions</th></tr>
+    </thead>
+    <tbody>
+        @foreach (var s in Model.Suppliers)
+        {
+            var display = string.IsNullOrWhiteSpace(s.Name) ? s.UserName : s.Name;
+            <tr>
+                <td>@display<br /><small class="text-muted">@s.UserName</small></td>
+                <td>@s.Phone</td>
+                <td>@(s.IsActive ? "Yes" : "No")</td>
+                <td>@s.Debt @L["Shop:Currency"]</td>
+                <td>
+                    <button type="button" class="btn btn-brand btn-sm" style="border-radius:20px"
+                            data-bs-toggle="modal" data-bs-target="#payModal"
+                            data-id="@s.Id" data-name="@display" data-debt="@s.Debt"
+                            onclick="populatePayModal(this)" disabled="@(s.Debt <= 0)">
+                        <i class="bi bi-cash-coin"></i> Pay debt
+                    </button>
+                    <button type="button" class="btn btn-brand-outline btn-sm" style="border-radius:20px"
+                            data-id="@s.Id" data-name="@display" onclick="showPayments(this)">
+                        <i class="bi bi-list-ul"></i> Payments
+                    </button>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+<!-- Create -->
+<div class="modal fade" id="createModal" tabindex="-1">
+    <div class="modal-dialog">
+        <form method="post" asp-page-handler="Create" class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Add Supplier</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group"><label>Username</label><input name="userName" class="form-control" required /></div>
+                <div class="form-group mt-2"><label>Company / full name</label><input name="name" class="form-control" /></div>
+                <div class="form-group mt-2"><label>Email</label><input name="email" type="email" class="form-control" required /></div>
+                <div class="form-group mt-2"><label>Phone</label><input name="phone" class="form-control" /></div>
+                <div class="form-group mt-2"><label>Password</label><input name="password" type="password" autocomplete="new-password" class="form-control" required /></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="submit" class="btn btn-success">Create</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Pay debt -->
+<div class="modal fade" id="payModal" tabindex="-1">
+    <div class="modal-dialog">
+        <form method="post" asp-page-handler="PayDebt" class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="payTitle">Pay debt</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" name="id" id="payId" />
+                <p class="text-muted" id="payHint"></p>
+                <div class="form-group">
+                    <label>Amount</label>
+                    <input id="payAmount" name="amount" type="number" min="1" class="form-control" required />
+                </div>
+                <div class="form-group mt-2">
+                    <label>Note</label>
+                    <input name="note" class="form-control" maxlength="@Acme.MyProject.FinanceConsts.MaxNoteLength" />
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="submit" class="btn btn-success">Pay</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Payments history -->
+<div class="modal fade" id="paymentsModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="paymentsTitle">Payments</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="paymentsError" class="text-muted"></div>
+                <table class="table mb-0">
+                    <thead><tr><th>Date</th><th>Type</th><th>Amount</th><th>Receipt</th><th>Note</th></tr></thead>
+                    <tbody id="paymentsRows"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .table thead { --bs-table-bg: #eef2ff; }
+    .table thead th { font-weight: bold; }
+</style>
+@section Scripts {
+    <script>
+        function populatePayModal(btn) {
+            document.getElementById("payId").value = btn.dataset.id;
+            document.getElementById("payTitle").textContent = "Pay " + btn.dataset.name;
+            document.getElementById("payHint").textContent = "We owe: " + btn.dataset.debt;
+            var amount = document.getElementById("payAmount");
+            amount.value = "";
+            amount.max = btn.dataset.debt;
+        }
+
+        function showPayments(btn) {
+            var rows = document.getElementById("paymentsRows");
+            var msg = document.getElementById("paymentsError");
+            rows.textContent = "";
+            msg.textContent = "Loading...";
+            document.getElementById("paymentsTitle").textContent = "Payments: " + btn.dataset.name;
+            bootstrap.Modal.getOrCreateInstance(document.getElementById("paymentsModal")).show();
+
+            fetch('?handler=Payments&id=' + btn.dataset.id)
+                .then(function (res) { if (!res.ok) throw new Error(); return res.json(); })
+                .then(function (items) {
+                    msg.textContent = items.length === 0 ? "No payments yet." : "";
+                    items.forEach(function (p) {
+                        var tr = document.createElement("tr");
+                        [p.date, p.type, p.amount, p.purchaseId ? "#" + p.purchaseId : "", p.note].forEach(function (v) {
+                            var td = document.createElement("td");
+                            td.textContent = v == null ? "" : v;
+                            tr.appendChild(td);
+                        });
+                        rows.appendChild(tr);
+                    });
+                })
+                .catch(function () { msg.textContent = "Could not load the payments."; });
+        }
+    </script>
+}

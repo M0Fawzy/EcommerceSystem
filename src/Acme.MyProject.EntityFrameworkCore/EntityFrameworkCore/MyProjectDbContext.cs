@@ -52,6 +52,11 @@ public class MyProjectDbContext :
     public DbSet<WalletTransaction> WalletTransactions { get; set; }
     public DbSet<DeliveryAgent> DeliveryAgents { get; set; }
     public DbSet<AgentHandover> AgentHandovers { get; set; }
+    public DbSet<Supplier> Suppliers { get; set; }
+    public DbSet<SupplierProduct> SupplierProducts { get; set; }
+    public DbSet<Purchase> Purchases { get; set; }
+    public DbSet<PurchaseLine> PurchaseLines { get; set; }
+    public DbSet<SupplierPayment> SupplierPayments { get; set; }
 
     /* Notice: We only implemented IIdentityDbContext and ITenantManagementDbContext
      * and replaced them for this DbContext. This allows you to perform JOIN
@@ -304,6 +309,46 @@ public class MyProjectDbContext :
             entity.Property(o => o.FailureReason).HasMaxLength(DeliveryAgentConsts.MaxReasonLength);
             entity.HasOne(o => o.DeliveryAgent).WithMany(a => a.Orders)
                 .HasForeignKey(o => o.DeliveryAgentId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<Supplier>(entity =>
+        {
+            entity.HasIndex(s => s.UserId).IsUnique();
+            entity.HasOne(s => s.User).WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<SupplierProduct>(entity =>
+        {
+            entity.HasIndex(sp => new { sp.SupplierId, sp.ProductId }).IsUnique();
+            entity.HasOne(sp => sp.Supplier).WithMany(s => s.Products)
+                .HasForeignKey(sp => sp.SupplierId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(sp => sp.Product).WithMany()
+                .HasForeignKey(sp => sp.ProductId).OnDelete(DeleteBehavior.Cascade);   // a price list entry dies with its product
+        });
+
+        builder.Entity<Purchase>(entity =>
+        {
+            entity.HasOne(p => p.Supplier).WithMany(s => s.Purchases)
+                .HasForeignKey(p => p.SupplierId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(p => p.Warehouse).WithMany()
+                .HasForeignKey(p => p.WarehouseId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<PurchaseLine>(entity =>
+        {
+            entity.HasOne(l => l.Purchase).WithMany(p => p.Lines)
+                .HasForeignKey(l => l.PurchaseId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(l => l.Product).WithMany()
+                .HasForeignKey(l => l.ProductId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<SupplierPayment>(entity =>
+        {
+            entity.Property(p => p.Note).HasMaxLength(FinanceConsts.MaxNoteLength);
+            entity.HasOne(p => p.Supplier).WithMany(s => s.Payments)
+                .HasForeignKey(p => p.SupplierId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(p => p.Purchase).WithMany(pu => pu.Payments)
+                .HasForeignKey(p => p.PurchaseId).OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

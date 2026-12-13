@@ -39,5 +39,6 @@ namespace Acme.MyProject.Entities
             Reversal
         }
         public enum DeliveryStatus { None, Assigned, OutForDelivery, Delivered, Failed }
+        public enum SupplierPaymentType { DownPayment, DebtPayment }
     }
 }

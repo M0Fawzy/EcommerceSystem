@@ -59,6 +59,9 @@ public class MyProjectMenuContributor : IMenuContributor
         "Delegates", l["Menu:Delegates"], "/Delegates", icon: "fas fa-truck"));
 
             context.Menu.Items.Add(new ApplicationMenuItem(
+    "Suppliers", l["Menu:Suppliers"], "/Suppliers", icon: "fas fa-industry"));
+
+            context.Menu.Items.Add(new ApplicationMenuItem(
     "Warehouse", l["Menu:Warehouses"], "/Warehouse", icon: "fas fa-building"));
 
 
