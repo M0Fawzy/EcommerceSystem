@@ -68,11 +68,20 @@ public class MyProjectMenuContributor : IMenuContributor
             context.Menu.Items.Add(new ApplicationMenuItem(
     "StockMovement", l["Menu:StockMovements"], "/StockMovement", icon: "fas fa-boxes"));
 
+            context.Menu.Items.Add(new ApplicationMenuItem(
+    "Purchases", l["Menu:Purchases"], "/Purchases", icon: "fas fa-file-invoice-dollar"));
         }
         else if (currentUser.IsInRole("delegate"))
         {
             context.Menu.Items.Add(new ApplicationMenuItem(
                 "Deliveries", l["Menu:Deliveries"], "/Deliveries", icon: "fas fa-truck"));
+        }
+        else if (currentUser.IsInRole(AppRoles.Supplier))
+        {
+            context.Menu.Items.Add(new ApplicationMenuItem(
+                "MyPurchases", l["Menu:MyPurchases"], "/MyPurchases", icon: "fas fa-file-invoice"));
+            context.Menu.Items.Add(new ApplicationMenuItem(
+                "MyPrices", l["Menu:MyPrices"], "/MyPrices", icon: "fas fa-tags"));
         }
         else
         {
@@ -106,7 +115,7 @@ public class MyProjectMenuContributor : IMenuContributor
             }
             context.Menu.Items.Add(shop);
         }
-        if ((currentUser.IsAuthenticated && !currentUser.IsInRole("admin") && !currentUser.IsInRole(AppRoles.Delegate)))
+        if (currentUser.IsAuthenticated && !currentUser.IsInRole("admin") && !currentUser.IsInRole(AppRoles.Delegate) && !currentUser.IsInRole(AppRoles.Supplier))
         {
             context.Menu.Items.Add(new ApplicationMenuItem(
                 "Orderclient", l["Menu:MyOrders"], "/Orderclient", icon: "fas fa-receipt"));

@@ -15,6 +15,6 @@ namespace Acme.MyProject
         public int? OrderId { get; set; }
         public string? WarehouseName { get; set; }
         public DateTime Date { get; set; }
-
+        public int? PurchaseId { get; set; }
     }
 }

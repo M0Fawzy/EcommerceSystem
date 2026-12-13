@@ -30,7 +30,7 @@
 
 <table class=" table table-striped">
     <thead >
-        <tr><th>Date</th><th>Product</th><th>Warehouse</th><th>Type</th><th>Change</th><th>By</th><th>Order</th></tr>
+        <tr><th>Date</th><th>Product</th><th>Warehouse</th><th>Type</th><th>Change</th><th>By</th><th>Order/ Receipt</th></tr>
     </thead>
     <tbody id="movementRows"></tbody>
 </table>
@@ -54,6 +54,8 @@
         </div>
     </div>
 </div>
+<partial name="_ReceiptModal" />
+
 <style>
     .table thead th {
         font-weight: bold;
@@ -78,6 +80,12 @@
                     order.appendChild(e('button', {
                         type: 'button', class: 'btn btn-brand-outline btn-sm', 'data-orderid': m.orderId,
                         onclick: function () { showOrder(this); }, text: '#' + m.orderId
+                    }));
+                }
+                if (m.purchaseId) {
+                    order.appendChild(e('button', {
+                        type: 'button', class: 'btn btn-brand-outline btn-sm',
+                        onclick: function() { showReceipt(m.purchaseId); }, text: 'Receipt #' + m.purchaseId
                     }));
                 }
                 return e('tr', null, td(m.date), td(m.productName), td(m.warehouseName), td(m.type),

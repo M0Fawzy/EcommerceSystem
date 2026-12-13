@@ -51,7 +51,8 @@ namespace Acme.MyProject
                     Quantity = m.Quantity,
                     OrderId = m.OrderId,
                     Date = m.Date,
-                    WarehouseName = m.Warehouse != null ? m.Warehouse.Name : null
+                    WarehouseName = m.Warehouse != null ? m.Warehouse.Name : null,
+                    PurchaseId = m.PurchaseId
                 })
                 .ToListAsync();
 

@@ -222,12 +222,12 @@ body.abp-application-layout {
     background-color: var(--c-sidebar);
 }
     .top-navbar .navbar-nav {
-        flex-wrap: nowrap;
+        flex-wrap: wrap;
     }
     .top-navbar .nav-link {
         padding-inline: .45rem;
         font-size: .85rem;
-        white-space: nowrap;
+        white-space: wrap;
     }
     .top-navbar .navbar-nav.align-items-center {
         gap: 1rem;

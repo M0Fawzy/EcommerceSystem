@@ -19,7 +19,7 @@ namespace Acme.MyProject.Web.Components.CartCount
 
         public async Task<IViewComponentResult> InvokeAsync()
         {
-            if (_currentUser.IsAuthenticated && _currentUser.IsInRole("admin"))
+            if (_currentUser.IsAuthenticated && _currentUser.IsInRole("admin") || _currentUser.IsInRole(AppRoles.Delegate) || _currentUser.IsInRole(AppRoles.Supplier))
             {
                 return Content(string.Empty);
             }

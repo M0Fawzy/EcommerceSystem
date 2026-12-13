@@ -238,12 +238,17 @@ public class MyProjectDbContext :
                 .WithMany()
                 .HasForeignKey(a => a.ProductId)
                 .OnDelete(DeleteBehavior.Restrict);
+
             entity.HasOne(f => f.User)
                 .WithMany()
                 .HasForeignKey(f => f.UserId)
                 .OnDelete(DeleteBehavior.Restrict);
+
             entity.HasOne(m => m.Warehouse).WithMany()
     .HasForeignKey(m => m.WarehouseId).OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne<Purchase>().WithMany()
+    .HasForeignKey(m => m.PurchaseId).OnDelete(DeleteBehavior.Restrict);
         });
 
         builder.Entity<ReturnRequest>(entity =>

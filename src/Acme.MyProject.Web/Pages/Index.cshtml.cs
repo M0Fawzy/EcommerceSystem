@@ -22,6 +22,10 @@ public class IndexModel : MyProjectPageModel
         {
             return RedirectToPage("/Deliveries");
         }
+        if (_currentUser.IsInRole(AppRoles.Supplier))
+        {
+            return RedirectToPage("/MyPurchases");
+        }
         return RedirectToPage("/Shop");
     }
 }

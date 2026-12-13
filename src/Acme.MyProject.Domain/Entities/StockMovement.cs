@@ -11,7 +11,7 @@ namespace Acme.MyProject.Entities
     public class StockMovement: Entity<int>, IMultiTenant
     {
         public Guid? TenantId { get; set; }
-
+        public int? PurchaseId { get; set; }
         public int ProductId { get; set; }
         public Product Product { get; set; }
         public StockMovementType Type { get; set; }

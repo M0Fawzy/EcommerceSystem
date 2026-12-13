@@ -1,0 +1,61 @@
+﻿<div class="modal fade" id="receiptModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="receiptTitle">Receipt</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="receiptError" class="text-danger"></div>
+                <dl class="row mb-3" id="receiptInfo"></dl>
+                <table class=" table table-striped">
+                    <thead><tr><th>Product</th><th>Quantity</th><th>Unit cost</th><th>VAT</th><th>Total</th></tr></thead>
+                    <tbody id="receiptLines"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function showReceipt(id) {
+        var info = document.getElementById("receiptInfo");
+        var lines = document.getElementById("receiptLines");
+        var err = document.getElementById("receiptError");
+        info.textContent = "";
+        lines.textContent = "";
+        err.textContent = "";
+        document.getElementById("receiptTitle").textContent = "Receipt #" + id;
+        bootstrap.Modal.getOrCreateInstance(document.getElementById("receiptModal")).show();
+
+        fetch('?handler=Receipt&id=' + id)
+            .then(function(res) { if (!res.ok) throw new Error(); return res.json(); })
+            .then(function(r) {
+                [["Date", r.date], ["Supplier", r.supplier], ["Warehouse", r.warehouse],
+                ["Subtotal", r.subtotal], ["VAT", r.vat], ["Total", r.total],
+                ["Down payment", r.downPayment]].forEach(function(pair) {
+                    var dt = document.createElement("dt");
+                    dt.className = "col-sm-3";
+                    dt.textContent = pair[0];
+                    var dd = document.createElement("dd");
+                    dd.className = "col-sm-9";
+                    dd.textContent = pair[1] == null ? "" : pair[1];
+                    info.appendChild(dt);
+                    info.appendChild(dd);
+                });
+                r.lines.forEach(function(l) {
+                    var tr = document.createElement("tr");
+                    [l.product, l.quantity, l.unitCost, l.vat, l.total].forEach(function(v) {
+                        var td = document.createElement("td");
+                        td.textContent = v;
+                        tr.appendChild(td);
+                    });
+                    lines.appendChild(tr);
+                });
+            })
+            .catch(function(e) {
+                console.error(e);
+                err.textContent = "Could not load the receipt.";
+            });
+    }
+</script>

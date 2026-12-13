@@ -29,5 +29,7 @@ namespace Acme.MyProject
         public const int VatPercent = 14;
         public const int ProfitMarkup = 5;              // flat amount added to cost + VAT
         public const int MaxNoteLength = 200;
+        public const int MaxUnitCost = 100000;
+        public const int MaxQuantity = 10000;
     }
 }

@@ -4,11 +4,12 @@
 @{
     var hasChildren = Model.Items.Any();
     var icon = string.IsNullOrEmpty(Model.Icon) ? "" : $"<i class=\"{Model.Icon} me-1\"></i>";
+    var href = string.IsNullOrEmpty(Model.Url) ? "#" : Url.Content(Model.Url);
 }
 @if (!hasChildren)
 {
     <li class="nav-item">
-        <a class="@(isTop() ? "nav-link" : "dropdown-item")" href="@(Model.Url ?? "#")">
+        <a class="@(isTop() ? "nav-link" : "dropdown-item")" href="@href">
             @Html.Raw(icon)@Model.DisplayName
         </a>
     </li>
@@ -17,7 +18,7 @@ else
 {
     <li class="@(isTop() ? "nav-item dropdown" : "dropdown-submenu")">
         <a class="@(isTop() ? "nav-link dropdown-toggle" : "dropdown-item dropdown-toggle")"
-           href="@(Model.Url ?? "#")" @(isTop() ? "data-bs-toggle=dropdown role=button" : "")>
+           href="@href" @(isTop() ? "data-bs-toggle=dropdown role=button" : "")>
             @Html.Raw(icon)@Model.DisplayName
         </a>
         <ul class="dropdown-menu">

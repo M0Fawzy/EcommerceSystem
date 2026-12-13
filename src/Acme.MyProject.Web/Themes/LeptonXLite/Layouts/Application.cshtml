@@ -7,6 +7,8 @@
 @using Volo.Abp.AspNetCore.Mvc.UI.Theme.Shared.Toolbars
 @using Volo.Abp.Ui.Branding
 @using Volo.Abp.UI.Navigation
+@using Volo.Abp.AspNetCore.Mvc.UI.Layout
+@inject IPageLayout PageLayout
 @inject IMenuManager MenuManager
 @inject IToolbarManager ToolbarManager
 @inject IBrandingProvider Branding
@@ -55,10 +57,20 @@
     </nav>
 
     <main class="container-fluid py-3">
+        @if (!string.IsNullOrEmpty(PageLayout.Content.Title) || IsSectionDefined("content_toolbar"))
+        {
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h1 class="h3 m-0">@PageLayout.Content.Title</h1>
+                <div>@await RenderSectionAsync("content_toolbar", false)</div>
+            </div>
+        }
         @RenderBody()
     </main>
 
     <abp-script-bundle name="@LeptonXLiteThemeBundles.Scripts.Global" />
+    <script src="~/Abp/ApplicationLocalizationScript?cultureName=@CultureInfo.CurrentUICulture.Name"></script>
+    <script src="~/Abp/ApplicationConfigurationScript"></script>
+    <script src="~/Abp/ServiceProxyScript"></script>
     @await RenderSectionAsync("scripts", false)
 </body>
 </html>

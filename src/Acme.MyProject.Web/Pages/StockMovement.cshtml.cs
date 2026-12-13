@@ -19,14 +19,16 @@ namespace Acme.MyProject.Web.Pages
         private readonly IWarehouseAppService _warehouseAppService;
         private readonly IStockMovementAppService _stockMovementAppService;
         private readonly IInventoryAppService _inventoryAppService;
+        private readonly IPurchaseAppService _purchaseAppService;
 
         public StockMovementModel(IAdminOrderAppService AdminorderAppService, IStockMovementAppService stockMovementAppService,
-            IInventoryAppService inventoryAppService, IWarehouseAppService warehouseAppService)
+            IInventoryAppService inventoryAppService, IWarehouseAppService warehouseAppService, IPurchaseAppService purchaseAppService)
         {
             _AdminorderAppService = AdminorderAppService;
             _stockMovementAppService = stockMovementAppService;
             _inventoryAppService = inventoryAppService;
             _warehouseAppService = warehouseAppService;
+            _purchaseAppService = purchaseAppService;
         }
 
         public List<SelectListItem> ProductList { get; set; }
@@ -34,7 +36,29 @@ namespace Acme.MyProject.Web.Pages
         public List<SelectListItem> WarehouseList { get; set; }
 
 
-
+        public async Task<IActionResult> OnGetReceiptAsync(int id)
+        {
+            var r = await _purchaseAppService.GetAsync(id);
+            return new JsonResult(new
+            {
+                id = r.Id,
+                date = r.Date.ToString("g"),
+                supplier = r.SupplierName,
+                warehouse = r.WarehouseName,
+                subtotal = r.Subtotal,
+                vat = r.VatAmount,
+                total = r.Total,
+                downPayment = r.DownPaymentAmount + " (" + r.DownPaymentPercent + "%)",
+                lines = r.Lines.Select(l => new
+                {
+                    product = l.ProductName,
+                    quantity = l.Quantity,
+                    unitCost = l.UnitCost,
+                    vat = l.Vat,
+                    total = l.LineTotal
+                })
+            });
+        }
         public async Task<IActionResult> OnGetOrderAsync(int id)
         {
             var order = await _AdminorderAppService.GetAsync(id);
@@ -89,6 +113,7 @@ namespace Acme.MyProject.Web.Pages
                 type = m.Type.ToString(),
                 change = m.Quantity.ToString("+#;-#;0"),
                 userName = m.UserName,
+                purchaseId = m.PurchaseId,
                 orderId = m.OrderId
             });
             return PagedJson.Create(items, result.TotalCount, page, size);

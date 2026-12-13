@@ -49,7 +49,7 @@ namespace Acme.MyProject
         }
 
         // Changes one warehouse's stock and the product total, and writes the movement row.
-        public async Task ApplyAsync(Inventory inventory, int warehouseId, int quantity, StockMovementType type, int? orderId = null)
+        public async Task ApplyAsync(Inventory inventory, int warehouseId, int quantity, StockMovementType type, int? orderId = null, int? purchaseId = null)
         {
             if (!await _warehouseRepository.AnyAsync(w => w.Id == warehouseId))
             {
@@ -86,7 +86,7 @@ namespace Acme.MyProject
             }
             await _inventoryRepository.UpdateAsync(inventory, autoSave: true);
 
-            await RecordAsync(inventory.ProductId, quantity, type, warehouseId, orderId);
+            await RecordAsync(inventory.ProductId, quantity, type, warehouseId, orderId, purchaseId);
         }
 
         // For a new product: the inventory already holds the quantity, so only the warehouse row and history are added.
@@ -197,7 +197,8 @@ namespace Acme.MyProject
             }
         }
 
-        public async Task RecordAsync(int productId, int quantity, StockMovementType type, int warehouseId, int? orderId = null)
+        public async Task RecordAsync(int productId, int quantity, StockMovementType type, int warehouseId,
+            int? orderId = null, int? purchaseId = null)
         {
             await _stockMovementRepository.InsertAsync(new StockMovement
             {
@@ -207,7 +208,8 @@ namespace Acme.MyProject
                 Quantity = quantity,
                 Date = DateTime.Now,
                 UserId = _currentUser.Id,
-                OrderId = orderId
+                OrderId = orderId,
+                PurchaseId = purchaseId
             }, autoSave: true);
         }
         // Puts back everything that was issued for an order, into the warehouses it came from.
