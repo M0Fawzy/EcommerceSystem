@@ -20,17 +20,20 @@ namespace Acme.MyProject
         private readonly IRepository<Warehouse, int> _warehouseRepository;
         private readonly IRepository<WarehouseStock> _warehouseStockRepository;
         private readonly StockMovementRecorder _stockMovementRecorder;
+        private readonly CostLayerRecorder _costLayerRecorder;
 
         public InventoryAppService(
             IRepository<Inventory, int> inventoryRepository,
             IRepository<Warehouse, int> warehouseRepository,
             IRepository<WarehouseStock> warehouseStockRepository,
-            StockMovementRecorder stockMovementRecorder)
+            StockMovementRecorder stockMovementRecorder,
+            CostLayerRecorder costLayerRecorder)
         {
             _inventoryRepository = inventoryRepository;
             _warehouseRepository = warehouseRepository;
             _warehouseStockRepository = warehouseStockRepository;
             _stockMovementRecorder = stockMovementRecorder;
+            _costLayerRecorder = costLayerRecorder;
         }
 
         public async Task<PagedResultDto<InventoryDto>> GetListAsync(GetInventoryListDto input)
@@ -167,7 +170,20 @@ namespace Acme.MyProject
             {
                 return;
             }
+            if (difference < 0)
+            {
+                await _costLayerRecorder.EnsureAvailableAsync(productid, -difference);
+            }
             await _stockMovementRecorder.ApplyAsync(inventory, warehouseId, difference, StockMovementType.Adjustment);
+            if (difference < 0)
+            {
+                await _costLayerRecorder.ConsumeAsync(productid, -difference, null);       // written off at the oldest cost
+            }
+            else
+            {
+                var cost = await _costLayerRecorder.GetLatestUnitCostAsync(productid);
+                await _costLayerRecorder.AddAsync(productid, difference, cost, CostLayerSource.Adjustment);
+            }
         }
 
         public async Task TransferAsync(int productid, int fromWarehouseId, int toWarehouseId, int quantity)

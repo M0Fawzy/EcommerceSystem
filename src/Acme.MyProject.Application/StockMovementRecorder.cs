@@ -21,6 +21,7 @@ namespace Acme.MyProject
         private readonly IRepository<StockMovement, int> _stockMovementRepository;
         private readonly IRepository<Warehouse, int> _warehouseRepository;
         private readonly IRepository<WarehouseStock> _warehouseStockRepository;
+        private readonly CostLayerRecorder _costLayerRecorder;
         private readonly ICurrentUser _currentUser;
 
         public StockMovementRecorder(
@@ -28,12 +29,14 @@ namespace Acme.MyProject
             IRepository<StockMovement, int> stockMovementRepository,
             IRepository<Warehouse, int> warehouseRepository,
             IRepository<WarehouseStock> warehouseStockRepository,
+            CostLayerRecorder costLayerRecorder,
             ICurrentUser currentUser)
         {
             _inventoryRepository = inventoryRepository;
             _stockMovementRepository = stockMovementRepository;
             _warehouseRepository = warehouseRepository;
             _warehouseStockRepository = warehouseStockRepository;
+            _costLayerRecorder = costLayerRecorder;
             _currentUser = currentUser;
         }
 
@@ -162,6 +165,12 @@ namespace Acme.MyProject
                 .OrderBy(s => s.WarehouseId)
                 .ToListAsync();
 
+            // every product needs enough cost layers: checked before anything is written
+            foreach (var line in lines)
+            {
+                await _costLayerRecorder.EnsureAvailableAsync(line.Inventory.ProductId, line.Quantity);
+            }
+
             // work out the whole allocation first, and write nothing if any product is short
             var plan = new List<(WarehouseStock Stock, Inventory Inventory, int Take)>();
             foreach (var line in lines)
@@ -194,6 +203,10 @@ namespace Acme.MyProject
             foreach (var inventory in plan.Select(p => p.Inventory).Distinct())
             {
                 await _inventoryRepository.UpdateAsync(inventory, autoSave: true);
+            }
+            foreach (var line in lines)
+            {
+                await _costLayerRecorder.ConsumeAsync(line.Inventory.ProductId, line.Quantity, orderId);
             }
         }
 
@@ -237,6 +250,7 @@ namespace Acme.MyProject
                 var inventory = inventories.First(i => i.ProductId == movement.ProductId);
                 await ApplyAsync(inventory, movement.WarehouseId!.Value, -movement.Quantity, type, orderId);
             }
+            await _costLayerRecorder.RestoreOrderAsync(orderId);
         }
     }
 }

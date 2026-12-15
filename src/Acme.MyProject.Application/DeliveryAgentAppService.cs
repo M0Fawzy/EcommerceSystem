@@ -23,19 +23,22 @@ namespace Acme.MyProject
         private readonly IRepository<Order, int> _orderRepository;
         private readonly IdentityUserManager _userManager;
         private readonly IdentityRoleManager _roleManager;
+        private readonly FinanceRecorder _financeRecorder;
 
         public DeliveryAgentAppService(
             IRepository<DeliveryAgent, int> agentRepository,
             IRepository<AgentHandover, int> handoverRepository,
             IRepository<Order, int> orderRepository,
             IdentityUserManager userManager,
-            IdentityRoleManager roleManager)
+            IdentityRoleManager roleManager,
+            FinanceRecorder financeRecorder)
         {
             _agentRepository = agentRepository;
             _handoverRepository = handoverRepository;
             _orderRepository = orderRepository;
             _userManager = userManager;
             _roleManager = roleManager;
+            _financeRecorder = financeRecorder;
         }
 
         public async Task<List<DeliveryAgentDto>> GetListAsync()
@@ -169,14 +172,17 @@ namespace Acme.MyProject
                 throw new UserFriendlyException($"The delegate holds only {balance}");
             }
 
-            await _handoverRepository.InsertAsync(new AgentHandover
+            var handover = new AgentHandover
             {
                 DeliveryAgentId = id,
                 Amount = amount,
                 Date = DateTime.Now,
                 RecordedByUserId = CurrentUser.Id,
                 Note = note
-            }, autoSave: true);
+            };
+            await _handoverRepository.InsertAsync(handover, autoSave: true);
+            await _financeRecorder.RecordInAsync(FinanceCategory.CashHandover, amount,
+                $"Cash handover, delegate #{id}", handover.Id);
         }
 
         public async Task<List<AgentHandoverDto>> GetHandoversAsync(int id)

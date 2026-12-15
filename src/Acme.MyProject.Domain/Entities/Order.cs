@@ -28,6 +28,9 @@ namespace Acme.MyProject.Entities
         public int CollectedAmount { get; set; }                // cash the delegate collected
         public string? FailureReason { get; set; }
         public Status OrderStatus { get; set; }
+        public int TripFee { get; set; }                    // snapshot of the fee when the trip was made
+        public DateTime? TripFeeDate { get; set; }
+        public int? TripFeeSettlementId { get; set; }       // set once the fee was paid
         public List<OrderProduct>? OrderProducts { get; set; }
         public enum Status
         {

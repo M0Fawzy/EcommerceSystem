@@ -31,5 +31,6 @@ namespace Acme.MyProject
         public const int MaxNoteLength = 200;
         public const int MaxUnitCost = 100000;
         public const int MaxQuantity = 10000;
+        public const int TripFee = 10;
     }
 }

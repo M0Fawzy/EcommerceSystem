@@ -26,10 +26,11 @@ namespace Acme.MyProject
         private readonly IRepository<Order, int> _orderRepository;
         private readonly StockMovementRecorder _stockMovementRecorder;
         private readonly WalletRecorder _walletRecorder;
+        private readonly CostLayerRecorder _costLayerRecorder;
         private readonly IRepository<Carrier, int> _carrierRepository;
 
         public ReturnRequestAppService(IRepository<ReturnRequest, int> returnRepository,
-            IRepository<Order, int> orderRepository, StockMovementRecorder stockMovementRecorder, WalletRecorder walletRecorder, IRepository<Inventory, int> inventoryRepository, IRepository<StockMovement, int> stockMovementRepository, IRepository<Carrier, int> carrierRepository)
+            IRepository<Order, int> orderRepository, StockMovementRecorder stockMovementRecorder, WalletRecorder walletRecorder, IRepository<Inventory, int> inventoryRepository, IRepository<StockMovement, int> stockMovementRepository, CostLayerRecorder costLayerRecorder, IRepository<Carrier, int> carrierRepository)
         {
             _returnRepository = returnRepository;
             _orderRepository = orderRepository;
@@ -37,6 +38,7 @@ namespace Acme.MyProject
             _walletRecorder = walletRecorder;
             _InventoryRepository = inventoryRepository;
             _stockMovementRepository = stockMovementRepository;
+            _costLayerRecorder = costLayerRecorder;
             _carrierRepository = carrierRepository;
         }
 
@@ -160,7 +162,7 @@ namespace Acme.MyProject
                     await _stockMovementRecorder.ApplyAsync(
                         inventory, movement.WarehouseId!.Value, -movement.Quantity, StockMovementType.Return, request.OrderId);
                 }
-
+            await _costLayerRecorder.RestoreOrderAsync(request.OrderId);
             // refund the whole order to the customer's wallet (damaged goods too, only the restock is skipped)
             var orderQuery = await _orderRepository.GetQueryableAsync();
             var refund = await orderQuery

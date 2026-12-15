@@ -1,0 +1,108 @@
+﻿@page
+@model Acme.MyProject.Web.Pages.StatementsModel
+@using Microsoft.AspNetCore.Mvc.Localization
+@using Acme.MyProject.Localization
+@inject IHtmlLocalizer<MyProjectResource> L
+@{
+    ViewData["Title"] = "Account statements";
+}
+<h1>@L["Menu:Statements"]</h1>
+
+<form id="stForm" class="row g-2 my-3">
+    <div class="col-md-2">
+        <label>Type</label>
+        <select id="stType" class="form-select">
+            <option value="Supplier">Suppliers</option>
+            <option value="Delegate">Delegates</option>
+            <option value="Carrier">Carriers</option>
+            <option value="Client">Clients</option>
+        </select>
+    </div>
+    <div class="col-md-3"><label>Account</label><select id="stParty" class="form-select"></select></div>
+    <div class="col-md-2"><label>From</label><input id="stFrom" type="date" class="form-control" /></div>
+    <div class="col-md-2"><label>To</label><input id="stTo" type="date" class="form-control" /></div>
+    <div class="col-md-3 d-flex align-items-end"><button class="btn btn-accent" type="submit">Show statement</button></div>
+</form>
+
+<div id="stMessage" class="text-muted"></div>
+<div id="stSummary" class="fw-bold mb-2"></div>
+<table class=" table table-striped">
+    <thead>
+        <tr><th>Date</th><th>Type</th><th>Ref</th><th>Description</th><th>Quantity</th><th>Unit price</th><th>VAT</th><th>Amount</th><th>Balance</th></tr>
+    </thead>
+    <tbody id="stRows"></tbody>
+</table>
+<p id="stHint" class="text-muted"></p>
+
+<partial name="_ReceiptModal" />
+
+<style>
+    .table thead th {
+        font-weight: bold;
+    }
+</style>
+@section Scripts {
+    <script>
+        function cell(v) {
+            var td = document.createElement('td');
+            td.textContent = v == null ? '' : v;
+            return td;
+        }
+
+        function loadParties() {
+            var party = document.getElementById('stParty');
+            party.textContent = '';
+            fetch('?handler=Parties&type=' + document.getElementById('stType').value)
+                .then(function (r) { return r.json(); })
+                .then(function (items) {
+                    items.forEach(function (p) {
+                        var o = document.createElement('option');
+                        o.value = p.id; o.textContent = p.name;
+                        party.appendChild(o);
+                    });
+                });
+        }
+
+        function showStatement() {
+            var msg = document.getElementById('stMessage');
+            var partyId = document.getElementById('stParty').value;
+            if (!partyId) { msg.textContent = 'Choose an account'; return; }
+            msg.textContent = 'Loading...';
+            var p = new URLSearchParams({ type: document.getElementById('stType').value, partyId: partyId });
+            if (document.getElementById('stFrom').value) p.set('from', document.getElementById('stFrom').value);
+            if (document.getElementById('stTo').value) p.set('to', document.getElementById('stTo').value);
+
+            fetch('?handler=Data&' + p.toString())
+                .then(function (res) { return res.json().then(function (d) { if (!res.ok) throw new Error(d.message); return d; }); })
+                .then(function (s) {
+                    msg.textContent = s.rows.length === 0 ? 'No activity in this period' : '';
+                    document.getElementById('stSummary').textContent = s.showBalance
+                        ? 'Opening: ' + s.opening + '   |   Closing: ' + s.closing : '';
+                    document.getElementById('stHint').textContent = s.showBalance
+                        ? 'Balance: positive = they owe us, negative = we owe them.' : 'Activity list: no balance for clients.';
+                    var body = document.getElementById('stRows');
+                    body.textContent = '';
+                    s.rows.forEach(function (r) {
+                        var tr = document.createElement('tr');
+                        tr.appendChild(cell(r.date));
+                        tr.appendChild(cell(r.type));
+                        var ref = document.createElement('td');
+                        if (r.purchaseId) {
+                            var b = document.createElement('button');
+                            b.type = 'button'; b.className = 'btn btn-brand-outline btn-sm'; b.textContent = r.reference;
+                            b.addEventListener('click', function () { showReceipt(r.purchaseId); });
+                            ref.appendChild(b);
+                        } else { ref.textContent = r.reference; }
+                        tr.appendChild(ref);
+                        [r.description, r.quantity, r.unitPrice, r.vat, r.amount, r.balance].forEach(function (v) { tr.appendChild(cell(v)); });
+                        body.appendChild(tr);
+                    });
+                })
+                .catch(function (e) { msg.textContent = e.message || 'Could not load the statement'; });
+        }
+
+        document.getElementById('stType').addEventListener('change', loadParties);
+        document.getElementById('stForm').addEventListener('submit', function (ev) { ev.preventDefault(); showStatement(); });
+        loadParties();
+    </script>
+}

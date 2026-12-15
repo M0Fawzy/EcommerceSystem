@@ -24,8 +24,9 @@ namespace Acme.MyProject
         private readonly WalletRecorder _walletRecorder;
         private readonly IRepository<Carrier, int> _carrierRepository;
         private readonly IRepository<DeliveryAgent, int> _agentRepository;
+        private readonly FinanceRecorder _financeRecorder;
 
-        public AdminOrderAppService(IRepository<Order, int> orderRepository, IRepository<Inventory, int> InventoryRepository, StockMovementRecorder stockMovementRecorder, WalletRecorder walletRecorder,IRepository<Carrier, int> carrierRepository, IRepository<DeliveryAgent, int> agentRepository)
+        public AdminOrderAppService(IRepository<Order, int> orderRepository, IRepository<Inventory, int> InventoryRepository, StockMovementRecorder stockMovementRecorder, WalletRecorder walletRecorder,IRepository<Carrier, int> carrierRepository, IRepository<DeliveryAgent, int> agentRepository, FinanceRecorder financeRecorder)
         {
             _OrderRepository = orderRepository;
             _InventoryRepository = InventoryRepository;
@@ -33,6 +34,7 @@ namespace Acme.MyProject
             _walletRecorder = walletRecorder;
             _carrierRepository = carrierRepository;
             _agentRepository = agentRepository;
+            _financeRecorder = financeRecorder;
         }
 
 
@@ -126,7 +128,24 @@ namespace Acme.MyProject
                 order.AssignedAt = DateTime.Now;
             }
             order.OrderStatus = Order.Status.Accepted;
+            if (carrierId != null)
+            {
+                order.TripFee = FinanceConsts.TripFee;
+                order.TripFeeDate = DateTime.Now;
+            }
             await _OrderRepository.UpdateAsync(order, autoSave: true);
+
+            var paid = order.OrderProducts.Sum(p => p.price * p.quantity);
+            if (order.Payment == PaymentMethods.Visa)
+            {
+                await _financeRecorder.RecordInAsync(FinanceCategory.OrderPayment, paid,
+                    $"Visa payment, order #{order.Id}", order.Id);
+            }
+            else if (carrierId != null && order.Payment == PaymentMethods.CashOnDelivery)
+            {
+                await _financeRecorder.RecordInAsync(FinanceCategory.CarrierCash, paid,
+                    $"Cash on delivery via carrier, order #{order.Id}", order.Id);
+            }
         }
 
         public async Task RejectAsync(int id)

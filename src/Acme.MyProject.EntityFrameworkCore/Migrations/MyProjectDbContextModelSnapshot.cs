@@ -223,6 +223,102 @@ namespace Acme.MyProject.Migrations
                     b.ToTable("CategoryProducts");
                 });
 
+            modelBuilder.Entity("Acme.MyProject.Entities.CostConsumption", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CostLayerId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("Date")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("OrderId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("Reversed")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("TenantId");
+
+                    b.Property<int>("UnitCost")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CostLayerId");
+
+                    b.HasIndex("OrderId");
+
+                    b.ToTable("CostConsumptions");
+                });
+
+            modelBuilder.Entity("Acme.MyProject.Entities.CostLayer", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)")
+                        .HasColumnName("ConcurrencyStamp");
+
+                    b.Property<string>("ExtraProperties")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("ExtraProperties");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("PurchaseLineId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("QuantityReceived")
+                        .HasColumnType("int");
+
+                    b.Property<int>("QuantityRemaining")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("ReceivedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Source")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("TenantId");
+
+                    b.Property<int>("UnitCost")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PurchaseLineId");
+
+                    b.HasIndex("ProductId", "ReceivedAt");
+
+                    b.ToTable("CostLayers");
+                });
+
             modelBuilder.Entity("Acme.MyProject.Entities.DeliveryAgent", b =>
                 {
                     b.Property<int>("Id")
@@ -255,6 +351,51 @@ namespace Acme.MyProject.Migrations
                         .IsUnique();
 
                     b.ToTable("DeliveryAgents");
+                });
+
+            modelBuilder.Entity("Acme.MyProject.Entities.FinanceEntry", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Amount")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Category")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("Date")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("Direction")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("RecordedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int?>("SourceId")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("TenantId");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Date");
+
+                    b.HasIndex("Category", "SourceId")
+                        .IsUnique()
+                        .HasFilter("[SourceId] IS NOT NULL");
+
+                    b.ToTable("FinanceEntries");
                 });
 
             modelBuilder.Entity("Acme.MyProject.Entities.Inventory", b =>
@@ -428,6 +569,15 @@ namespace Acme.MyProject.Migrations
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("TenantId");
 
+                    b.Property<int>("TripFee")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("TripFeeDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("TripFeeSettlementId")
+                        .HasColumnType("int");
+
                     b.Property<Guid>("UserId")
                         .HasColumnType("uniqueidentifier");
 
@@ -436,6 +586,8 @@ namespace Acme.MyProject.Migrations
                     b.HasIndex("CarrierId");
 
                     b.HasIndex("DeliveryAgentId");
+
+                    b.HasIndex("TripFeeSettlementId");
 
                     b.ToTable("Orders");
                 });
@@ -917,6 +1069,56 @@ namespace Acme.MyProject.Migrations
                         .IsUnique();
 
                     b.ToTable("SupplierProducts");
+                });
+
+            modelBuilder.Entity("Acme.MyProject.Entities.TripFeeSettlement", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Amount")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("CarrierId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("Date")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("DeliveryAgentId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Month")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PartyType")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("RecordedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("TenantId");
+
+                    b.Property<int>("TripCount")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CarrierId");
+
+                    b.HasIndex("DeliveryAgentId");
+
+                    b.HasIndex("Year", "Month");
+
+                    b.ToTable("TripFeeSettlements");
                 });
 
             modelBuilder.Entity("Acme.MyProject.Entities.Wallet", b =>
@@ -3009,6 +3211,35 @@ namespace Acme.MyProject.Migrations
                     b.Navigation("Product");
                 });
 
+            modelBuilder.Entity("Acme.MyProject.Entities.CostConsumption", b =>
+                {
+                    b.HasOne("Acme.MyProject.Entities.CostLayer", "CostLayer")
+                        .WithMany()
+                        .HasForeignKey("CostLayerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CostLayer");
+                });
+
+            modelBuilder.Entity("Acme.MyProject.Entities.CostLayer", b =>
+                {
+                    b.HasOne("Acme.MyProject.Entities.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Acme.MyProject.Entities.PurchaseLine", "PurchaseLine")
+                        .WithMany()
+                        .HasForeignKey("PurchaseLineId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Product");
+
+                    b.Navigation("PurchaseLine");
+                });
+
             modelBuilder.Entity("Acme.MyProject.Entities.DeliveryAgent", b =>
                 {
                     b.HasOne("Volo.Abp.Identity.IdentityUser", "User")
@@ -3060,6 +3291,11 @@ namespace Acme.MyProject.Migrations
                     b.HasOne("Acme.MyProject.Entities.DeliveryAgent", "DeliveryAgent")
                         .WithMany("Orders")
                         .HasForeignKey("DeliveryAgentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Acme.MyProject.Entities.TripFeeSettlement", null)
+                        .WithMany()
+                        .HasForeignKey("TripFeeSettlementId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Carrier");
@@ -3277,6 +3513,23 @@ namespace Acme.MyProject.Migrations
                     b.Navigation("Product");
 
                     b.Navigation("Supplier");
+                });
+
+            modelBuilder.Entity("Acme.MyProject.Entities.TripFeeSettlement", b =>
+                {
+                    b.HasOne("Acme.MyProject.Entities.Carrier", "Carrier")
+                        .WithMany()
+                        .HasForeignKey("CarrierId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Acme.MyProject.Entities.DeliveryAgent", "DeliveryAgent")
+                        .WithMany()
+                        .HasForeignKey("DeliveryAgentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Carrier");
+
+                    b.Navigation("DeliveryAgent");
                 });
 
             modelBuilder.Entity("Acme.MyProject.Entities.WalletTransaction", b =>

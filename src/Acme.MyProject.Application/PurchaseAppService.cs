@@ -17,6 +17,7 @@ namespace Acme.MyProject
     [Authorize(Roles = "admin")]
     public class PurchaseAppService : ApplicationService, IPurchaseAppService
     {
+        private readonly IRepository <Product, int> _productRepository;
         private readonly IRepository<Purchase, int> _purchaseRepository;
         private readonly IRepository<SupplierPayment, int> _paymentRepository;
         private readonly IRepository<Supplier, int> _supplierRepository;
@@ -24,16 +25,22 @@ namespace Acme.MyProject
         private readonly IRepository<Warehouse, int> _warehouseRepository;
         private readonly IRepository<Inventory, int> _inventoryRepository;
         private readonly StockMovementRecorder _stockMovementRecorder;
+        private readonly CostLayerRecorder _costLayerRecorder;
+        private readonly FinanceRecorder _financeRecorder;
 
         public PurchaseAppService(
+            IRepository<Product, int> productRepository,
             IRepository<Purchase, int> purchaseRepository,
             IRepository<SupplierPayment, int> paymentRepository,
             IRepository<Supplier, int> supplierRepository,
             IRepository<SupplierProduct, int> supplierProductRepository,
             IRepository<Warehouse, int> warehouseRepository,
             IRepository<Inventory, int> inventoryRepository,
-            StockMovementRecorder stockMovementRecorder)
+            StockMovementRecorder stockMovementRecorder,
+            CostLayerRecorder costLayerRecorder,
+            FinanceRecorder financeRecorder)
         {
+            _productRepository = productRepository;
             _purchaseRepository = purchaseRepository;
             _paymentRepository = paymentRepository;
             _supplierRepository = supplierRepository;
@@ -41,6 +48,8 @@ namespace Acme.MyProject
             _warehouseRepository = warehouseRepository;
             _inventoryRepository = inventoryRepository;
             _stockMovementRecorder = stockMovementRecorder;
+            _costLayerRecorder = costLayerRecorder;
+            _financeRecorder = financeRecorder;
         }
 
         public async Task<PurchaseDetailsDto> GetAsync(int id)
@@ -157,7 +166,8 @@ namespace Acme.MyProject
                 }
 
                 long net = (long)price.UnitCost * item.Quantity;
-                long vat = (net * FinanceConsts.VatPercent + 50) / 100;     // rounded to a whole pound, per line
+                long unitVat = ((long)price.UnitCost * FinanceConsts.VatPercent + 50) / 100;   // rounded per unit
+                long vat = unitVat * item.Quantity;
                 subtotal += net;
                 vatTotal += vat;
                 lines.Add(new PurchaseLine
@@ -193,6 +203,17 @@ namespace Acme.MyProject
             };
             await _purchaseRepository.InsertAsync(purchase, autoSave: true);
 
+            foreach (var line in purchase.Lines)
+            {
+                var inventory = inventories.First(i => i.ProductId == line.ProductId);
+                await _stockMovementRecorder.ApplyAsync(
+                    inventory, input.WarehouseId, line.Quantity, StockMovementType.Receipt, purchaseId: purchase.Id);
+
+                var landed = line.UnitCost + line.Vat / line.Quantity;      // exact: VAT was rounded per unit
+                await _costLayerRecorder.AddAsync(line.ProductId, line.Quantity, landed,
+                    CostLayerSource.Purchase, line.Id);                     // this also refreshes the price
+            }
+
             foreach (var item in input.Items)
             {
                 var inventory = inventories.First(i => i.ProductId == item.ProductId);
@@ -202,7 +223,7 @@ namespace Acme.MyProject
 
             if (downPayment > 0)
             {
-                await _paymentRepository.InsertAsync(new SupplierPayment
+                var payment = await _paymentRepository.InsertAsync(new SupplierPayment
                 {
                     SupplierId = supplier.Id,
                     PurchaseId = purchase.Id,
@@ -211,6 +232,8 @@ namespace Acme.MyProject
                     Date = DateTime.Now,
                     RecordedByUserId = CurrentUser.Id
                 }, autoSave: true);
+                await _financeRecorder.RecordOutAsync(FinanceCategory.SupplierPayment, payment.Amount,
+                    $"Down payment, receipt #{purchase.Id}", payment.Id);
             }
 
             return purchase.Id;

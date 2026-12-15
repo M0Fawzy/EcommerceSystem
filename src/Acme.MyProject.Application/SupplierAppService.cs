@@ -23,19 +23,22 @@ namespace Acme.MyProject
         private readonly IRepository<SupplierPayment, int> _paymentRepository;
         private readonly IdentityUserManager _userManager;
         private readonly IdentityRoleManager _roleManager;
+        private readonly FinanceRecorder _financeRecorder;
 
         public SupplierAppService(
             IRepository<Supplier, int> supplierRepository,
             IRepository<Purchase, int> purchaseRepository,
             IRepository<SupplierPayment, int> paymentRepository,
             IdentityUserManager userManager,
-            IdentityRoleManager roleManager)
+            IdentityRoleManager roleManager,
+            FinanceRecorder financeRecorder)
         {
             _supplierRepository = supplierRepository;
             _purchaseRepository = purchaseRepository;
             _paymentRepository = paymentRepository;
             _userManager = userManager;
             _roleManager = roleManager;
+            _financeRecorder = financeRecorder; 
         }
 
         public async Task<List<SupplierDto>> GetListAsync()
@@ -141,7 +144,7 @@ namespace Acme.MyProject
                 throw new UserFriendlyException($"The debt is only {debt}");
             }
 
-            await _paymentRepository.InsertAsync(new SupplierPayment
+            var payment = await _paymentRepository.InsertAsync(new SupplierPayment
             {
                 SupplierId = id,
                 Type = SupplierPaymentType.DebtPayment,
@@ -150,6 +153,8 @@ namespace Acme.MyProject
                 RecordedByUserId = CurrentUser.Id,
                 Note = note
             }, autoSave: true);
+            await _financeRecorder.RecordOutAsync(FinanceCategory.SupplierPayment, amount,
+    $"Debt payment, supplier #{id}", payment.Id);
         }
 
         public async Task<List<SupplierPaymentDto>> GetPaymentsAsync(int id)

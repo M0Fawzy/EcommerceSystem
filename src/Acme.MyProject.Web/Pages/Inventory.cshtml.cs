@@ -20,22 +20,29 @@ namespace Acme.MyProject.Web.Pages
         private readonly IInventoryAppService _inventoryAppService;
         private readonly IWarehouseAppService _warehouseAppService;
         private readonly IStockMovementAppService _stockMovementAppService;
+        private readonly ICostLayerAppService _costLayerAppService;
 
-        public InventoryModel(IInventoryAppService inventoryAppService, IWarehouseAppService warehouseAppService, IStockMovementAppService stockMovementAppService)
+        public InventoryModel(IInventoryAppService inventoryAppService, IWarehouseAppService warehouseAppService, IStockMovementAppService stockMovementAppService, ICostLayerAppService costLayerAppService)
         {
             _inventoryAppService = inventoryAppService;
             _warehouseAppService = warehouseAppService;
             _stockMovementAppService = stockMovementAppService;
+            _costLayerAppService = costLayerAppService;
         }
 
         
-        public List<InventoryDto> AllProducts { get; set; }
         public List<SelectListItem> WarehouseList { get; set; }
         [TempData] public string? Error { get; set; }
-        
+        [TempData] public string? Info { get; set; }
+
+        public async Task<IActionResult> OnPostOpeningCostsAsync()
+        {
+            var r = await _costLayerAppService.CreateOpeningLayersAsync();
+            Info = $"Opening layers created for {r.LayersCreated} products. Prices updated: {r.PricesChanged}.";
+            return RedirectToPage();
+        }
         public async Task OnGetAsync()
         {
-            AllProducts = await _inventoryAppService.GetAllForRestockAsync();
             var warehouses = await _warehouseAppService.GetListAsync();
             WarehouseList = warehouses.Select(w => new SelectListItem { Text = w.Name, Value = w.Id.ToString() }).ToList();
         }
@@ -69,23 +76,9 @@ namespace Acme.MyProject.Web.Pages
                 orderId = m.OrderId
             }));
         }
-        public async Task<IActionResult> OnPostRestockAsync(int productid, int warehouseId, int amount)
-        {
-            try { await _inventoryAppService.RestockAsync(productid, warehouseId, amount); }
-            catch (UserFriendlyException ex) { Error = ex.Message; }
-            return RedirectToPage();
-        }
+       
 
-        public async Task<IActionResult> OnPostRestockManyAsync(int warehouseId, List<RestockItemDto> items)
-        {
-            try
-            {
-                await _inventoryAppService.RestockManyAsync(
-                    warehouseId, (items ?? new List<RestockItemDto>()).Where(i => i.Amount != 0).ToList());
-            }
-            catch (UserFriendlyException ex) { Error = ex.Message; }
-            return RedirectToPage();
-        }
+      
 
         public async Task<IActionResult> OnPostStocktakeAsync(int productid, int warehouseId, int counted)
         {
@@ -99,6 +92,22 @@ namespace Acme.MyProject.Web.Pages
             try { await _inventoryAppService.TransferAsync(productid, fromWarehouseId, toWarehouseId, quantity); }
             catch (UserFriendlyException ex) { Error = ex.Message; }
             return RedirectToPage();
+        }
+
+
+        public async Task<IActionResult> OnGetLayersAsync(int productId)
+        {
+            var layers = await _costLayerAppService.GetLayersAsync(productId);
+            return new JsonResult(layers.Select(l => new
+            {
+                source = l.Source.ToString(),
+                received = l.Source == Acme.MyProject.Entities.Enum.CostLayerSource.Opening ? "Opening stock" : l.ReceivedAt.ToString("g"),
+                receiptId = l.PurchaseId,
+                quantityReceived = l.QuantityReceived,
+                remaining = l.QuantityRemaining,
+                unitCost = l.UnitCost,
+                value = l.QuantityRemaining * l.UnitCost
+            }));
         }
     }
 }

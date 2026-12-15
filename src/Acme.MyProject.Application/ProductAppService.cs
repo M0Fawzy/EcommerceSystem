@@ -18,6 +18,7 @@ namespace Acme.MyProject
     {
         private readonly IRepository<Product, int> _productRepository;
         private readonly StockMovementRecorder _stockMovementRecorder;
+        private readonly CostLayerRecorder _costLayerRecorder;
 
         private readonly IRepository<CategoryProduct> _categoryProductRepository;
         private readonly IRepository<Inventory, int> _inventoryRepository;
@@ -30,7 +31,8 @@ namespace Acme.MyProject
             IRepository<Inventory, int> inventoryRepository,
             IRepository<OfferProduct> offerProductRepository,
             IRepository<ProductImage, int> productImageRepository,
-            StockMovementRecorder stockMovementRecorder)
+            StockMovementRecorder stockMovementRecorder,
+            CostLayerRecorder costLayerRecorder)
         {
             _productRepository = productRepository;
             _categoryProductRepository = categoryProductRepository;
@@ -38,6 +40,7 @@ namespace Acme.MyProject
             _offerProductRepository = offerProductRepository;
             _productImageRepository = productImageRepository;
             _stockMovementRecorder = stockMovementRecorder;
+            _costLayerRecorder = costLayerRecorder;
         }
 
         public async Task AddImagesAsync(int productId, List<(byte[] Bytes, string? ContentType)> images)
@@ -124,6 +127,7 @@ namespace Acme.MyProject
             if (input.Quantity > 0)
             {
                 await _stockMovementRecorder.RecordOpeningAsync(product.Id, warehouseId!.Value, input.Quantity);
+                await _costLayerRecorder.AddAsync(product.Id, input.Quantity,CostLayerRecorder.OpeningCostFor(product.Price),CostLayerSource.Opening);
             }
 
             var queryable = await _productRepository.GetQueryableAsync();

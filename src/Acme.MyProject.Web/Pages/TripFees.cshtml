@@ -1,0 +1,85 @@
+﻿@page
+@model Acme.MyProject.Web.Pages.TripFeesModel
+@using Microsoft.AspNetCore.Mvc.Localization
+@using Acme.MyProject.Localization
+@inject IHtmlLocalizer<MyProjectResource> L
+@{
+    ViewData["Title"] = "Trip fees";
+}
+@if (Model.Info != null) { <div class="alert alert-success">@Model.Info</div> }
+@if (Model.Error != null) { <div class="alert alert-danger">@Model.Error</div> }
+
+<h1>@L["Menu:TripFees"]</h1>
+<p class="text-muted">A delegate earns @Acme.MyProject.FinanceConsts.TripFee per delivered or failed trip, a carrier per accepted order. Settling a month pays everything earned up to its end.</p>
+
+<form method="post" asp-page-handler="Settle" class="row g-2 mb-3">
+    <div class="col-md-2">
+        <label>Year</label>
+        <input id="fYear" name="year" type="number" class="form-control" value="@Model.Year" />
+    </div>
+    <div class="col-md-3">
+        <label>Month</label>
+        <select id="fMonth" name="month" class="form-select">
+            @for (int m = 1; m <= 12; m++)
+            {
+                <option value="@m" selected="@(m == Model.Month)">@System.Globalization.CultureInfo.InvariantCulture.DateTimeFormat.GetMonthName(m)</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-7 d-flex align-items-end gap-2">
+        <button type="button" id="showBtn" class="btn btn-accent">Show</button>
+        <button type="submit" class="btn btn-brand" onclick="return confirm('Pay all the fees shown and book them as cash out?')">Settle month</button>
+    </div>
+</form>
+
+<div id="feeMessage" class="text-muted"></div>
+<table class=" table table-striped">
+    <thead><tr><th>Type</th><th>Name</th><th>Trips</th><th>Amount to pay</th></tr></thead>
+    <tbody id="feeRows"></tbody>
+</table>
+
+<h4 class="mt-4">Paid</h4>
+<table class=" table table-striped">
+    <thead><tr><th>Paid on</th><th>Type</th><th>Name</th><th>Month</th><th>Trips</th><th>Amount</th></tr></thead>
+    <tbody id="historyRows"></tbody>
+</table>
+
+<style>
+    .table thead th { font-weight: bold; }
+</style>
+@section Scripts {
+    <script>
+        function fill(tbodyId, rows, cols) {
+            var body = document.getElementById(tbodyId);
+            body.textContent = '';
+            rows.forEach(function (r) {
+                var tr = document.createElement('tr');
+                cols.forEach(function (c) {
+                    var td = document.createElement('td');
+                    td.textContent = r[c] == null ? '' : r[c];
+                    tr.appendChild(td);
+                });
+                body.appendChild(tr);
+            });
+        }
+
+        function showUnsettled() {
+            var msg = document.getElementById('feeMessage');
+            msg.textContent = 'Loading...';
+            var y = document.getElementById('fYear').value, m = document.getElementById('fMonth').value;
+            fetch('?handler=Unsettled&year=' + y + '&month=' + m)
+                .then(function (res) { return res.json().then(function (d) { if (!res.ok) throw new Error(d.message); return d; }); })
+                .then(function (rows) {
+                    var total = rows.reduce(function (s, r) { return s + r.amount; }, 0);
+                    msg.textContent = rows.length === 0 ? 'Nothing to pay up to the end of this month' : 'Total to pay: ' + total;
+                    fill('feeRows', rows, ['type', 'name', 'trips', 'amount']);
+                })
+                .catch(function (e) { msg.textContent = e.message || 'Could not load'; });
+        }
+
+        document.getElementById('showBtn').addEventListener('click', showUnsettled);
+        showUnsettled();
+        fetch('?handler=History').then(function (r) { return r.json(); })
+            .then(function (rows) { fill('historyRows', rows, ['date', 'type', 'name', 'period', 'trips', 'amount']); });
+    </script>
+}

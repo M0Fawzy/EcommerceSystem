@@ -6,51 +6,27 @@
 @{
     ViewData["Title"] = "Inventory";
 }
+
+@if (Model.Info != null)
+{
+    <div class="alert alert-success">@Model.Info</div>
+}
+
 @if (Model.Error != null)
 {
     <div class="alert alert-danger">@Model.Error</div>
 }
-<div style="display:flex;gap:940px">
+
+<div class="d-flex justify-content-between align-items-center">
     <h1>@L["Menu:Inventory"]</h1>
-    <a href="/Purchases" style="border-radius:20px" class="btn btn-brand-outline">Restock</a>
-</div>
-
-
-<div class="modal fade" id="restockManyModal" tabindex="-1">
-    <div class="modal-dialog modal-lg modal-dialog-scrollable">
-        <form method="post" asp-page-handler="RestockMany" class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">Restock</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <div class="form-group mb-3">
-                    <label>Warehouse</label>
-                    <select name="warehouseId" asp-items="Model.WarehouseList" class="form-select" required></select>
-                </div>
-                <input id="restockSearch" class="form-control mb-2" placeholder="Search products" />
-                <table class="table mb-0">
-                    <thead><tr><th>Product</th><th>Current</th><th>Add</th></tr></thead>
-                    <tbody id="restockRows">
-                        @for (int i = 0; i < Model.AllProducts.Count; i++)
-                        {
-                            var item = Model.AllProducts[i];
-                            <tr data-name="@item.ProductName.ToLowerInvariant()">
-                                <td>@item.ProductName<input type="hidden" name="items[@i].ProductId" value="@item.ProductId" /></td>
-                                <td>@item.CurrentStock</td>
-                                <td><input name="items[@i].Amount" type="number" min="0" value="0" class="form-control" /></td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-                <button type="submit" class="btn btn-success">Restock</button>
-            </div>
+    <div class="d-flex gap-2">
+        <a href="/Purchases" style="border-radius:20px" class="btn btn-brand-outline">Restock</a>
+        <form method="post" asp-page-handler="OpeningCosts" class="d-inline">
+            <button type="submit" style="border-radius:20px" class="btn btn-brand-outline">Create opening costs</button>
         </form>
     </div>
 </div>
+
 <div class="row mt-3">
     <div class="col-md-8">
         <form id="inventoryFilter">
@@ -63,59 +39,44 @@
         </form>
     </div>
 </div>
+
 <table class=" table table-striped">
-    <thead >
+    <thead>
         <tr>
-            <th>
-                ProductName
-            </th>
-            <th>
-                Stock
-            </th>
-
-            <th>
-                CurrentStock
-            </th>
-            <th>
-                Warehouses
-            </th>
-            <th>
-                Actions
-            </th>
-
+            <th>ProductName</th>
+            <th>Stock</th>
+            <th>CurrentStock</th>
+            <th>Warehouses</th>
+            <th>Actions</th>
         </tr>
     </thead>
     <tbody id="inventoryRows"></tbody>
 </table>
+<div id="inventoryPager" class="pager"></div>
 
-<div class="modal fade" id="createModal" tabindex="-1">
-    <div class="modal-dialog">
+<!-- Cost layers -->
+<div class="modal fade" id="layersModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
         <div class="modal-content">
-            <form id="createForm" method="post" asp-page-handler="Restock">
-                <div class="modal-header">
-                    <h5 class="modal-title">Restock</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    <input type="hidden" name="productid" id="editId" />
-                    <div class="form-group">
-                        <label>Amount</label>
-                        <input name="amount" type="number" min="1" class="form-control" required />
-                    </div>
-                    <div class="form-group">
-                        <label>Warehouse</label>
-                        <select name="warehouseId" asp-items="Model.WarehouseList" class="form-select" required></select>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-                    <button type="submit" class="btn btn-success">Add</button>
-                </div>
-            </form>
+            <div class="modal-header">
+                <h5 class="modal-title" id="layersTitle">Cost layers</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="layersError" class="text-muted"></div>
+                <table class="table table-sm mb-2">
+                    <thead>
+                        <tr><th>Source</th><th>Received</th><th>Receipt</th><th>Received qty</th><th>Remaining</th><th>Unit cost</th><th>Value</th></tr>
+                    </thead>
+                    <tbody id="layersRows"></tbody>
+                </table>
+                <div id="layersSummary" class="fw-bold"></div>
+            </div>
         </div>
     </div>
 </div>
 
+<!-- Stocktake -->
 <div class="modal fade" id="countModal" tabindex="-1">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
@@ -154,6 +115,7 @@
     </div>
 </div>
 
+<!-- Transfer -->
 <div class="modal fade" id="transferModal" tabindex="-1">
     <div class="modal-dialog">
         <div class="modal-content">
@@ -185,23 +147,15 @@
         </div>
     </div>
 </div>
-<div id="inventoryPager" class="pager"></div>
+
 <style>
-    .table thead th{
-        font-weight:bold;
+    .table thead th {
+        font-weight: bold;
     }
 </style>
 @section Scripts {
     <script src="~/js/pager.js" asp-append-version="true"></script>
     <script>
-        // modal search: client-side, rows are only hidden, so typed amounts are still submitted
-        document.getElementById("restockSearch").addEventListener("input", function () {
-            var q = this.value.trim().toLowerCase();
-            document.querySelectorAll("#restockRows tr").forEach(function (tr) {
-                tr.hidden = q !== "" && tr.dataset.name.indexOf(q) === -1;
-            });
-        });
-
         var inventoryPager = createPager({
             url: '?handler=Data', tbody: 'inventoryRows', pager: 'inventoryPager',
             colspan: 5, empty: 'No products found',
@@ -227,7 +181,13 @@
                             type: 'button', style: 'border-radius:20px', class: 'btn btn-brand-outline',
                             'data-productid': i.productId, 'data-bs-toggle': 'modal', 'data-bs-target': '#transferModal',
                             onclick: function () { setTransferProduct(this); }
-                        }, e('i', { class: 'bi bi-arrow-left-right' }), ' Transfer')));
+                        }, e('i', { class: 'bi bi-arrow-left-right' }), ' Transfer'),
+                        ' ',
+                        e('button', {
+                            type: 'button', style: 'border-radius:20px', class: 'btn btn-brand-outline',
+                            'data-productid': i.productId, 'data-name': i.productName, 'data-stock': i.currentStock,
+                            onclick: function () { showLayers(this); }
+                        }, e('i', { class: 'bi bi-layers' }), ' Layers')));
             }
         });
         document.getElementById('inventoryFilter').addEventListener('submit', function (ev) {
@@ -237,10 +197,6 @@
         inventoryPager.load(1);
     </script>
     <script>
-        function setProduct(btn) {
-            document.getElementById("editId").value = btn.dataset.productid;
-        }
-
         var historyRequest = 0;
 
         function setCountProduct(btn) {
@@ -278,6 +234,42 @@
 
         function setTransferProduct(btn) {
             document.getElementById("transferProductId").value = btn.dataset.productid;
+        }
+
+        function showLayers(btn) {
+            var rows = document.getElementById("layersRows");
+            var msg = document.getElementById("layersError");
+            var summary = document.getElementById("layersSummary");
+            rows.textContent = "";
+            summary.textContent = "";
+            msg.textContent = "Loading...";
+            document.getElementById("layersTitle").textContent = "Cost layers: " + btn.dataset.name;
+            bootstrap.Modal.getOrCreateInstance(document.getElementById("layersModal")).show();
+
+            fetch('?handler=Layers&productId=' + btn.dataset.productid)
+                .then(function (res) { if (!res.ok) throw new Error(); return res.json(); })
+                .then(function (layers) {
+                    msg.textContent = layers.length === 0
+                        ? "No cost layers yet. Use \"Create opening costs\" or make a purchase." : "";
+                    var inLayers = 0, totalValue = 0;
+                    layers.forEach(function (l) {
+                        inLayers += l.remaining;
+                        totalValue += l.value;
+                        var tr = document.createElement("tr");
+                        if (l.remaining === 0) tr.className = "text-muted";        // used up
+                        [l.source, l.received, l.receiptId ? "#" + l.receiptId : "", l.quantityReceived,
+                        l.remaining, l.unitCost, l.value].forEach(function (v) {
+                            var td = document.createElement("td");
+                            td.textContent = v == null ? "" : v;
+                            tr.appendChild(td);
+                        });
+                        rows.appendChild(tr);
+                    });
+                    var stock = parseInt(btn.dataset.stock);
+                    summary.textContent = "In layers: " + inLayers + " | In stock: " + stock + " | Stock value: " + totalValue
+                        + (inLayers !== stock ? "  (MISMATCH: run Create opening costs, or check the hooks)" : "");
+                })
+                .catch(function () { msg.textContent = "Could not load the layers."; });
         }
     </script>
 }

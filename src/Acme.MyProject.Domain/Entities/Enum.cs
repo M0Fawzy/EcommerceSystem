@@ -40,5 +40,11 @@ namespace Acme.MyProject.Entities
         }
         public enum DeliveryStatus { None, Assigned, OutForDelivery, Delivered, Failed }
         public enum SupplierPaymentType { DownPayment, DebtPayment }
+        public enum CostLayerSource { Purchase, Opening, Adjustment }
+        public enum CashDirection { In, Out }
+        public enum TripPartyType { Delegate, Carrier }
+        public enum StatementPartyType { Supplier, Delegate, Carrier, Client }
+        public enum FinanceCategory { OrderPayment, CashHandover, SupplierPayment, VisaRefund, ManualRevenue, ManualExpense, TripFee, CarrierCash }
+        public enum ReportGroupBy { Day, Week, Month }
     }
 }

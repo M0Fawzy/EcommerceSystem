@@ -57,6 +57,10 @@ public class MyProjectDbContext :
     public DbSet<Purchase> Purchases { get; set; }
     public DbSet<PurchaseLine> PurchaseLines { get; set; }
     public DbSet<SupplierPayment> SupplierPayments { get; set; }
+    public DbSet<CostLayer> CostLayers { get; set; }
+    public DbSet<CostConsumption> CostConsumptions { get; set; }
+    public DbSet<FinanceEntry> FinanceEntries { get; set; }
+    public DbSet<TripFeeSettlement> TripFeeSettlements { get; set; }
 
     /* Notice: We only implemented IIdentityDbContext and ITenantManagementDbContext
      * and replaced them for this DbContext. This allows you to perform JOIN
@@ -314,6 +318,8 @@ public class MyProjectDbContext :
             entity.Property(o => o.FailureReason).HasMaxLength(DeliveryAgentConsts.MaxReasonLength);
             entity.HasOne(o => o.DeliveryAgent).WithMany(a => a.Orders)
                 .HasForeignKey(o => o.DeliveryAgentId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<TripFeeSettlement>().WithMany()
+    .HasForeignKey(o => o.TripFeeSettlementId).OnDelete(DeleteBehavior.Restrict);
         });
 
         builder.Entity<Supplier>(entity =>
@@ -354,6 +360,34 @@ public class MyProjectDbContext :
                 .HasForeignKey(p => p.SupplierId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(p => p.Purchase).WithMany(pu => pu.Payments)
                 .HasForeignKey(p => p.PurchaseId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<CostLayer>(entity =>
+        {
+            entity.HasIndex(l => new { l.ProductId, l.ReceivedAt });
+            entity.HasOne(l => l.Product).WithMany().HasForeignKey(l => l.ProductId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(l => l.PurchaseLine).WithMany().HasForeignKey(l => l.PurchaseLineId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<CostConsumption>(entity =>
+        {
+            entity.HasIndex(c => c.OrderId);
+            entity.HasOne(c => c.CostLayer).WithMany().HasForeignKey(c => c.CostLayerId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<FinanceEntry>(entity =>
+        {
+            entity.Property(f => f.Description).HasMaxLength(FinanceConsts.MaxNoteLength);
+            entity.HasIndex(f => f.Date);
+            // the same payment, handover or order can never be booked twice
+            entity.HasIndex(f => new { f.Category, f.SourceId }).IsUnique().HasFilter("[SourceId] IS NOT NULL");
+        });
+
+        builder.Entity<TripFeeSettlement>(entity =>
+        {
+            entity.HasIndex(s => new { s.Year, s.Month });
+            entity.HasOne(s => s.DeliveryAgent).WithMany().HasForeignKey(s => s.DeliveryAgentId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(s => s.Carrier).WithMany().HasForeignKey(s => s.CarrierId).OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

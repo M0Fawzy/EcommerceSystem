@@ -70,6 +70,19 @@ public class MyProjectMenuContributor : IMenuContributor
 
             context.Menu.Items.Add(new ApplicationMenuItem(
     "Purchases", l["Menu:Purchases"], "/Purchases", icon: "fas fa-file-invoice-dollar"));
+
+            context.Menu.Items.Add(new ApplicationMenuItem(
+    "CashBook", l["Menu:CashBook"], "/CashBook", icon: "fas fa-book"));
+
+            context.Menu.Items.Add(new ApplicationMenuItem(
+    "Statements", l["Menu:Statements"], "/Statements", icon: "fas fa-file-invoice"));
+
+            context.Menu.Items.Add(new ApplicationMenuItem(
+    "TripFees", l["Menu:TripFees"], "/TripFees", icon: "fas fa-route"));
+
+            context.Menu.Items.Add(new ApplicationMenuItem(
+    "Reports", l["Menu:Reports"], "/Reports", icon: "fas fa-chart-line"));
+
         }
         else if (currentUser.IsInRole("delegate"))
         {

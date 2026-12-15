@@ -1,0 +1,133 @@
+﻿@page
+@model Acme.MyProject.Web.Pages.CashBookModel
+@using Microsoft.AspNetCore.Mvc.Localization
+@using Acme.MyProject.Localization
+@inject IHtmlLocalizer<MyProjectResource> L
+@{
+    ViewData["Title"] = "Revenues & Expenses";
+}
+@if (Model.Error != null)
+{
+    <div class="alert alert-danger">@Model.Error</div>
+}
+<div class="d-flex justify-content-between align-items-center">
+    <h1>@L["Menu:CashBook"]</h1>
+    <button type="button" style="border-radius:20px" class="btn btn-brand-outline" data-bs-toggle="modal" data-bs-target="#addModal">
+        <i class="bi bi-plus"></i> Add entry
+    </button>
+</div>
+
+<form id="cashFilter" class="row g-2 my-3">
+    <div class="col-md-3"><label>From</label><input id="fFrom" type="date" class="form-control" /></div>
+    <div class="col-md-3"><label>To</label><input id="fTo" type="date" class="form-control" /></div>
+    <div class="col-md-3">
+        <label>Type</label>
+        <select id="fDirection" class="form-select">
+            <option value="">All</option>
+            <option value="In">Revenues (in)</option>
+            <option value="Out">Expenses (out)</option>
+        </select>
+    </div>
+    <div class="col-md-3 d-flex align-items-end">
+        <button class="btn btn-accent" type="submit"><i class="bi bi-funnel"></i> Filter</button>
+    </div>
+</form>
+
+<div class="row g-3 mb-3 text-center">
+    <div class="col"><div class="card p-2"><small>Opening</small><h5 id="tOpening">0</h5></div></div>
+    <div class="col"><div class="card p-2"><small>Total cash in (TCI)</small><h5 id="tTci">0</h5></div></div>
+    <div class="col"><div class="card p-2"><small>Total cash out (TCO)</small><h5 id="tTco">0</h5></div></div>
+    <div class="col"><div class="card p-2"><small>Net cash flow (NCF)</small><h5 id="tNcf">0</h5></div></div>
+    <div class="col"><div class="card p-2"><small>Closing</small><h5 id="tClosing">0</h5></div></div>
+</div>
+
+<table class=" table table-striped">
+    <thead>
+        <tr><th>Date</th><th>Category</th><th>Description</th><th>In</th><th>Out</th><th>Balance</th></tr>
+    </thead>
+    <tbody id="cashRows"></tbody>
+</table>
+<div id="cashPager" class="pager"></div>
+
+<div class="modal fade" id="addModal" tabindex="-1">
+    <div class="modal-dialog">
+        <form method="post" asp-page-handler="Add" class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Add entry</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>Type</label>
+                    <select name="isRevenue" class="form-select">
+                        <option value="false">Expense (cash out)</option>
+                        <option value="true">Revenue (cash in)</option>
+                    </select>
+                </div>
+                <div class="form-group mt-2">
+                    <label>Amount</label>
+                    <input name="amount" type="number" min="1" class="form-control" required />
+                </div>
+                <div class="form-group mt-2">
+                    <label>Description</label>
+                    <input name="description" class="form-control" required maxlength="@Acme.MyProject.FinanceConsts.MaxNoteLength" />
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="submit" class="btn btn-success">Save</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<style>
+    .table thead th { font-weight: bold; }
+</style>
+@section Scripts {
+    <script src="~/js/pager.js" asp-append-version="true"></script>
+    <script>
+        function filters() {
+            return {
+                from: document.getElementById('fFrom').value,
+                to: document.getElementById('fTo').value,
+                direction: document.getElementById('fDirection').value
+            };
+        }
+
+        function loadTotals() {
+            var f = filters();
+            var p = new URLSearchParams();
+            if (f.from) p.set('from', f.from);
+            if (f.to) p.set('to', f.to);
+            fetch('?handler=Totals&' + p.toString())
+                .then(function (res) { if (!res.ok) throw new Error(); return res.json(); })
+                .then(function (t) {
+                    document.getElementById('tOpening').textContent = t.opening;
+                    document.getElementById('tTci').textContent = t.tci;
+                    document.getElementById('tTco').textContent = t.tco;
+                    document.getElementById('tNcf').textContent = t.ncf;
+                    document.getElementById('tClosing').textContent = t.closing;
+                })
+                .catch(function (e) { console.error(e); });
+        }
+
+        var cashPager = createPager({
+            url: '?handler=Data', tbody: 'cashRows', pager: 'cashPager', colspan: 6, empty: 'No entries',
+            extra: filters,
+            renderRow: function (c) {
+                var td = pagerUi.td;
+                return pagerUi.el('tr', null, td(c.date), td(c.category), td(c.description),
+                    td(c.incoming), td(c.outgoing), td(c.balance));
+            }
+        });
+
+        document.getElementById('cashFilter').addEventListener('submit', function (ev) {
+            ev.preventDefault();
+            cashPager.load(1);
+            loadTotals();
+        });
+        cashPager.load(1);
+        loadTotals();
+    </script>
+}

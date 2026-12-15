@@ -103,7 +103,7 @@
                     any = true;
                     var net = r.unitCost * qty;
                     subtotal += net;
-                    vat += Math.floor((net * vatPercent + 50) / 100);
+                    vat += Math.floor((r.unitCost * vatPercent + 50) / 100) * qty;
                 }
             });
             var pct = Math.min(100, Math.max(0, parseInt(document.getElementById('pPercent').value) || 0));

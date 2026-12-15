@@ -22,19 +22,22 @@ namespace Acme.MyProject
         private readonly IRepository<Order, int> _orderRepository;
         private readonly StockMovementRecorder _stockMovementRecorder;
         private readonly WalletRecorder _walletRecorder;
+        private readonly FinanceRecorder _financeRecorder;
 
         public DeliveryAppService(
             IRepository<DeliveryAgent, int> agentRepository,
             IRepository<AgentHandover, int> handoverRepository,
             IRepository<Order, int> orderRepository,
             StockMovementRecorder stockMovementRecorder,
-            WalletRecorder walletRecorder)
+            WalletRecorder walletRecorder,
+            FinanceRecorder financeRecorder)
         {
             _agentRepository = agentRepository;
             _handoverRepository = handoverRepository;
             _orderRepository = orderRepository;
             _stockMovementRecorder = stockMovementRecorder;
             _walletRecorder = walletRecorder;
+            _financeRecorder = financeRecorder;
         }
 
         public async Task<PagedResultDto<DeliveryDto>> GetMyListAsync(GetDeliveryListDto input)
@@ -104,6 +107,8 @@ namespace Acme.MyProject
             order.DeliveryStatus = DeliveryStatus.Delivered;
             order.CompletedAt = DateTime.Now;
             order.CollectedAmount = order.Payment == PaymentMethods.CashOnDelivery ? OrderTotal(order) : 0;
+            order.TripFee = FinanceConsts.TripFee;
+            order.TripFeeDate = DateTime.Now;
             await _orderRepository.UpdateAsync(order, autoSave: true);
         }
 
@@ -124,7 +129,8 @@ namespace Acme.MyProject
             {
                 return;
             }
-
+            order.TripFee = FinanceConsts.TripFee;
+            order.TripFeeDate = DateTime.Now;
             await _stockMovementRecorder.RestockOrderAsync(order.Id, StockMovementType.DeliveryFailed);
 
             // a wallet payment goes back to the wallet; cash was never collected; visa needs a manual refund
@@ -135,6 +141,11 @@ namespace Acme.MyProject
                 {
                     await _walletRecorder.CreditAsync(order.UserId, total, WalletTransactionType.Reversal, order.Id);
                 }
+            }
+            else if (order.Payment == PaymentMethods.Visa)
+            {
+                await _financeRecorder.RecordOutAsync(FinanceCategory.VisaRefund, OrderTotal(order),
+                    $"Visa refund (manual), order #{order.Id}", order.Id);
             }
 
             order.DeliveryStatus = DeliveryStatus.Failed;

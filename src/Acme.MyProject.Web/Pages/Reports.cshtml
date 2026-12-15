@@ -1,0 +1,183 @@
+﻿@page
+@model Acme.MyProject.Web.Pages.ReportsModel
+@using Microsoft.AspNetCore.Mvc.Localization
+@using Acme.MyProject.Localization
+@inject IHtmlLocalizer<MyProjectResource> L
+@{
+    ViewData["Title"] = "Reports";
+}
+<h1>@L["Menu:Reports"]</h1>
+
+<form id="rForm" class="row g-2 my-3">
+    <div class="col-md-3"><label>From</label><input id="rFrom" type="date" class="form-control" required /></div>
+    <div class="col-md-3"><label>To</label><input id="rTo" type="date" class="form-control" required /></div>
+    <div class="col-md-3">
+        <label>Group by</label>
+        <select id="rGroup" class="form-select">
+            <option value="Day">Day</option>
+            <option value="Week">Week</option>
+            <option value="Month">Month</option>
+        </select>
+    </div>
+    <div class="col-md-3 d-flex align-items-end"><button class="btn btn-accent" type="submit">Show report</button></div>
+</form>
+<div id="rMessage" class="text-danger"></div>
+
+<div class="row g-3 mb-3 text-center" id="rCards"></div>
+
+<div class="row g-3">
+    <div class="col-lg-7"><div style="height:320px"><canvas id="salesChart"></canvas></div></div>
+    <div class="col-lg-5"><div style="height:320px"><canvas id="productChart"></canvas></div></div>
+</div>
+
+<table class=" table table-striped mt-4">
+    <thead>
+        <tr><th>Period</th><th>Orders</th><th>Gross sales</th><th>Returns</th><th>Net sales</th><th>Cost of goods</th><th>Gross profit</th></tr>
+    </thead>
+    <tbody id="rRows"></tbody>
+</table>
+
+<hr />
+<h3>Demand forecast</h3>
+<p class="text-muted">Expected units sold (the average per period over the last periods) multiplied by the average unit price over the same time. A plain average: it does not know about seasons or campaigns.</p>
+<form id="fForm" class="row g-2 mb-3">
+    <div class="col-md-3">
+        <label>Period</label>
+        <select id="fPeriod" class="form-select">
+            <option value="Month">Month (30 days)</option>
+            <option value="Week">Week (7 days)</option>
+        </select>
+    </div>
+    <div class="col-md-3"><label>Look back (periods)</label><input id="fPeriods" type="number" min="1" max="24" value="3" class="form-control" /></div>
+    <div class="col-md-3 d-flex align-items-end"><button class="btn btn-accent" type="submit">Forecast</button></div>
+</form>
+<div id="fMessage" class="text-muted"></div>
+<table class=" table table-striped">
+    <thead>
+        <tr><th>Product</th><th>Units in window</th><th>Expected units / period</th><th>Average unit price</th><th>Forecast revenue</th><th>In stock</th><th>Need to buy</th></tr>
+    </thead>
+    <tbody id="fRows"></tbody>
+</table>
+
+<style>
+    .table thead th {
+        font-weight: bold;
+    }
+</style>
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <script>
+        var salesChart = null, productChart = null;
+
+        function ymd(d) {
+            return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        }
+
+        function cell(v) {
+            var td = document.createElement('td');
+            td.textContent = v == null ? '' : v;
+            return td;
+        }
+
+        function fillRows(id, rows, cols) {
+            var body = document.getElementById(id);
+            body.textContent = '';
+            rows.forEach(function (r) {
+                var tr = document.createElement('tr');
+                cols.forEach(function (c) { tr.appendChild(cell(r[c])); });
+                body.appendChild(tr);
+            });
+        }
+
+        function cards(s) {
+            var items = [
+                ['Gross sales', s.grossSales], ['Returns', s.returns], ['Net sales', s.netSales],
+                ['Cost of goods', s.costOfGoods], ['Gross profit', s.grossProfit], ['Margin %', s.marginPercent],
+                ['Orders', s.orders], ['Units sold', s.unitsSold], ['Avg order value', s.averageOrderValue],
+                ['Purchases', s.purchasesTotal], ['Cash in (TCI)', s.cashIn], ['Cash out (TCO)', s.cashOut],
+                ['Net cash flow (NCF)', s.netCashFlow]
+            ];
+            var box = document.getElementById('rCards');
+            box.textContent = '';
+            items.forEach(function (i) {
+                var col = document.createElement('div');
+                col.className = 'col-6 col-md-3 col-lg-2';
+                var card = document.createElement('div');
+                card.className = 'card p-2';
+                var small = document.createElement('small'); small.textContent = i[0];
+                var h = document.createElement('h5'); h.textContent = i[1];
+                card.appendChild(small); card.appendChild(h); col.appendChild(card);
+                box.appendChild(col);
+            });
+        }
+
+        function charts(points, top) {
+            if (salesChart) salesChart.destroy();
+            if (productChart) productChart.destroy();
+            salesChart = new Chart(document.getElementById('salesChart'), {
+                type: 'line',
+                data: {
+                    labels: points.map(function (p) { return p.label; }),
+                    datasets: [
+                        { label: 'Net sales', data: points.map(function (p) { return p.netSales; }), borderColor: '#1d7f74', tension: 0.2 },
+                        { label: 'Gross profit', data: points.map(function (p) { return p.grossProfit; }), borderColor: '#f4a261', tension: 0.2 }
+                    ]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+            productChart = new Chart(document.getElementById('productChart'), {
+                type: 'bar',
+                data: {
+                    labels: top.map(function (t) { return t.name; }),
+                    datasets: [{ label: 'Revenue (top products)', data: top.map(function (t) { return t.revenue; }), backgroundColor: '#264653' }]
+                },
+                options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false }
+            });
+        }
+
+        function loadReport() {
+            var msg = document.getElementById('rMessage');
+            msg.textContent = '';
+            var p = new URLSearchParams({
+                from: document.getElementById('rFrom').value,
+                to: document.getElementById('rTo').value,
+                groupBy: document.getElementById('rGroup').value
+            });
+            fetch('?handler=Sales&' + p.toString())
+                .then(function (res) { return res.json().then(function (d) { if (!res.ok) throw new Error(d.message); return d; }); })
+                .then(function (r) {
+                    cards(r.summary);
+                    charts(r.points, r.top);
+                    fillRows('rRows', r.points, ['label', 'orders', 'grossSales', 'returns', 'netSales', 'costOfGoods', 'grossProfit']);
+                })
+                .catch(function (e) { msg.textContent = e.message || 'Could not load the report'; });
+        }
+
+        function loadForecast() {
+            var msg = document.getElementById('fMessage');
+            msg.textContent = 'Loading...';
+            var p = new URLSearchParams({
+                period: document.getElementById('fPeriod').value,
+                periods: document.getElementById('fPeriods').value
+            });
+            fetch('?handler=Forecast&' + p.toString())
+                .then(function (res) { return res.json().then(function (d) { if (!res.ok) throw new Error(d.message); return d; }); })
+                .then(function (f) {
+                    msg.textContent = f.rows.length === 0
+                        ? 'No sales in this window' : 'Total forecast revenue per period: ' + f.total;
+                    fillRows('fRows', f.rows, ['name', 'unitsInWindow', 'expectedUnits', 'averageUnitPrice', 'forecastRevenue', 'currentStock', 'shortfall']);
+                })
+                .catch(function (e) { msg.textContent = e.message || 'Could not load the forecast'; });
+        }
+
+        document.getElementById('rForm').addEventListener('submit', function (ev) { ev.preventDefault(); loadReport(); });
+        document.getElementById('fForm').addEventListener('submit', function (ev) { ev.preventDefault(); loadForecast(); });
+
+        var today = new Date(), ago = new Date();
+        ago.setDate(today.getDate() - 30);
+        document.getElementById('rFrom').value = ymd(ago);
+        document.getElementById('rTo').value = ymd(today);
+        loadReport();
+        loadForecast();
+    </script>
+}
