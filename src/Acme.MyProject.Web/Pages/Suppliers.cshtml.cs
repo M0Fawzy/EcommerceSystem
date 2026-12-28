@@ -39,35 +39,41 @@ namespace Acme.MyProject.Web.Pages
             }));
         }
 
-        public async Task<IActionResult> OnPostCreateAsync(string userName, string? name, string email,
-            string? phone, string password)
+        public async Task<IActionResult> OnPostCreateAsync(string name, string? phone, string? address)
         {
             try
             {
-                await _supplierAppService.CreateAsync(new CreateSupplierDto
+                await _supplierAppService.CreateAsync(new CreateEditSupplierDto
                 {
-                    UserName = userName,
                     Name = name,
-                    Email = email,
                     Phone = phone,
-                    Password = password
+                    Address = address,
+                    IsActive = true
                 });
             }
             catch (BusinessException ex) { Error = ex.Message; }
             return RedirectToPage();
         }
 
-        public async Task<IActionResult> OnPostEditAsync(int id, string? name, string? phone, bool isActive)
+        public async Task<IActionResult> OnPostEditAsync(int id, string name, string? phone, string? address, bool isActive)
         {
             try
             {
-                await _supplierAppService.UpdateAsync(id, new UpdateSupplierDto
+                await _supplierAppService.UpdateAsync(id, new CreateEditSupplierDto
                 {
                     Name = name,
                     Phone = phone,
+                    Address = address,
                     IsActive = isActive
                 });
             }
+            catch (BusinessException ex) { Error = ex.Message; }
+            return RedirectToPage();
+        }
+
+        public async Task<IActionResult> OnPostDeleteAsync([FromQuery] int id)
+        {
+            try { await _supplierAppService.DeleteAsync(id); }
             catch (BusinessException ex) { Error = ex.Message; }
             return RedirectToPage();
         }

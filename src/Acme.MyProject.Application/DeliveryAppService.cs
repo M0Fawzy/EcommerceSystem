@@ -23,6 +23,7 @@ namespace Acme.MyProject
         private readonly StockMovementRecorder _stockMovementRecorder;
         private readonly WalletRecorder _walletRecorder;
         private readonly FinanceRecorder _financeRecorder;
+        private readonly JournalPoster _journalPoster;
 
         public DeliveryAppService(
             IRepository<DeliveryAgent, int> agentRepository,
@@ -30,7 +31,8 @@ namespace Acme.MyProject
             IRepository<Order, int> orderRepository,
             StockMovementRecorder stockMovementRecorder,
             WalletRecorder walletRecorder,
-            FinanceRecorder financeRecorder)
+            FinanceRecorder financeRecorder,
+            JournalPoster journalPoster)
         {
             _agentRepository = agentRepository;
             _handoverRepository = handoverRepository;
@@ -38,6 +40,7 @@ namespace Acme.MyProject
             _stockMovementRecorder = stockMovementRecorder;
             _walletRecorder = walletRecorder;
             _financeRecorder = financeRecorder;
+            _journalPoster = journalPoster;
         }
 
         public async Task<PagedResultDto<DeliveryDto>> GetMyListAsync(GetDeliveryListDto input)
@@ -110,6 +113,7 @@ namespace Acme.MyProject
             order.TripFee = FinanceConsts.TripFee;
             order.TripFeeDate = DateTime.Now;
             await _orderRepository.UpdateAsync(order, autoSave: true);
+            await _journalPoster.PostTripFeeEarnedAsync(order.Id);
         }
 
         public async Task FailedAsync(int orderId, string reason)
@@ -152,6 +156,8 @@ namespace Acme.MyProject
             order.FailureReason = reason;
             order.CompletedAt = DateTime.Now;
             await _orderRepository.UpdateAsync(order, autoSave: true);
+            await _journalPoster.PostFailedDeliveryAsync(order.Id);
+            await _journalPoster.PostTripFeeEarnedAsync(order.Id);
         }
 
         private async Task<DeliveryAgent> GetCurrentAgentAsync()

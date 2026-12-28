@@ -7,7 +7,6 @@ namespace Acme.MyProject
     public static class AppRoles
     {
         public const string Delegate = "delegate";
-        public const string Supplier = "supplier";
     }
 
     public static class PaymentMethods
@@ -32,5 +31,21 @@ namespace Acme.MyProject
         public const int MaxUnitCost = 100000;
         public const int MaxQuantity = 10000;
         public const int TripFee = 10;
+    }
+    public static class VatMath
+    {
+        private static int Rate => FinanceConsts.VatPercent;
+
+        // VAT contained in a price that already includes it (rounded to a whole pound)
+        public static int VatIn(int gross) => (int)(((long)gross * Rate + (100 + Rate) / 2) / (100 + Rate));
+
+        public static int NetOf(int gross) => gross - VatIn(gross);
+
+        // the customer price for a unit with this cost: (cost + markup) plus VAT
+        public static int PriceFor(int unitCost) => (int)(((long)(unitCost + FinanceConsts.ProfitMarkup) * (100 + Rate) + 50) / 100);
+
+        // the opposite, used for the opening-cost guess
+        public static int CostFromPrice(int price) =>
+            Math.Max(0, (int)(((long)price * 100 + (100 + Rate) / 2) / (100 + Rate)) - FinanceConsts.ProfitMarkup);
     }
 }

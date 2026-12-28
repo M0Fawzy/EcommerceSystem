@@ -1,0 +1,115 @@
+﻿@page
+@model Acme.MyProject.Web.Pages.LedgerSetupModel
+@using Microsoft.AspNetCore.Mvc.Localization
+@using Acme.MyProject.Localization
+@inject IHtmlLocalizer<MyProjectResource> L
+@{
+    ViewData["Title"] = "Ledger setup";
+}
+@if (Model.Info != null)
+{
+    <div class="alert alert-success">@Model.Info</div>
+}
+@if (Model.Error != null)
+{
+    <div class="alert alert-danger">@Model.Error</div>
+}
+
+<h1>@L["Menu:LedgerSetup"]</h1>
+<p class="text-muted">The ledger starts from the balances the system holds today. Everything before this moment stays in the old screens only.</p>
+
+<div id="startedBox" class="alert alert-info d-none"></div>
+
+<h4>Opening balances</h4>
+<table class=" table table-striped" style="max-width:640px">
+    <thead><tr><th>Account</th><th>Amount</th></tr></thead>
+    <tbody id="figRows"></tbody>
+</table>
+
+<form method="post" asp-page-handler="Opening" id="openingForm" style="max-width:640px">
+    <div class="row g-2 mb-2">
+        <div class="col">
+            <label>VAT input credit (asset)</label>
+            <input id="vatInput" name="vatInput" type="number" min="0" value="0" class="form-control" />
+        </div>
+        <div class="col">
+            <label>VAT payable (owed now)</label>
+            <input id="vatPayable" name="vatPayable" type="number" min="0" value="0" class="form-control" />
+        </div>
+    </div>
+    <p>Owner capital (assets minus liabilities): <strong id="capital">0</strong></p>
+    <button type="submit" class="btn btn-brand" onclick="return confirm('Start the books with these balances? This can only be done once.')">Post opening entry</button>
+</form>
+
+<h4 class="mt-5">Tie-out</h4>
+<p class="text-muted">The ledger must agree with the screens you already have. A difference means an event is not booked correctly.</p>
+<div id="tieMessage" class="text-muted"></div>
+<table class=" table table-striped">
+    <thead><tr><th>Check</th><th>Ledger</th><th>System</th><th>Difference</th></tr></thead>
+    <tbody id="tieRows"></tbody>
+</table>
+
+<style>
+    .table thead th {
+        font-weight: bold;
+    }
+
+    .diff-bad {
+        color: #c0453a;
+        font-weight: bold;
+    }
+
+    .diff-ok {
+        color: #1d7f74;
+    }
+</style>
+@section Scripts {
+    <script>
+        var f = {};
+
+        function addRow(body, cells, cls) {
+            var tr = document.createElement('tr');
+            cells.forEach(function (v, i) {
+                var td = document.createElement('td');
+                td.textContent = v;
+                if (cls && i === cells.length - 1) td.className = cls;
+                tr.appendChild(td);
+            });
+            body.appendChild(tr);
+        }
+
+        function capital() {
+            var vi = parseInt(document.getElementById('vatInput').value) || 0;
+            var vp = parseInt(document.getElementById('vatPayable').value) || 0;
+            document.getElementById('capital').textContent =
+                f.cash + f.inventory + f.receivable + vi - f.payable - f.wallets - f.fees - f.prepay - vp;
+        }
+
+        fetch('?handler=Proposal').then(function (r) { return r.json(); }).then(function (p) {
+            f = p;
+            var body = document.getElementById('figRows');
+            [['Cash (cash book closing)', p.cash], ['Inventory (cost layers)', p.inventory],
+            ['Delegate cash receivable', p.receivable], ['Accounts payable (suppliers)', p.payable],
+            ['Customer prepayments (pending wallet orders)', p.prepay],
+            ['Customer wallet balances', p.wallets], ['Accrued trip fees', p.fees]]
+                .forEach(function (r) { addRow(body, r); });
+            capital();
+            if (p.started) {
+                var box = document.getElementById('startedBox');
+                box.textContent = 'The books were started on ' + p.startedOn + '.';
+                box.classList.remove('d-none');
+                document.getElementById('openingForm').classList.add('d-none');
+            }
+        });
+        document.getElementById('vatInput').addEventListener('input', capital);
+        document.getElementById('vatPayable').addEventListener('input', capital);
+
+        fetch('?handler=TieOut').then(function (r) { return r.json(); }).then(function (rows) {
+            var body = document.getElementById('tieRows');
+            document.getElementById('tieMessage').textContent = rows.length === 0 ? 'Available after the opening entry.' : '';
+            rows.forEach(function (r) {
+                addRow(body, [r.account, r.ledger, r.system, r.difference], r.difference === 0 ? 'diff-ok' : 'diff-bad');
+            });
+        });
+    </script>
+}

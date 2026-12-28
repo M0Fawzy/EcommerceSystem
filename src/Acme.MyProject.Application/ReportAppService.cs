@@ -43,6 +43,7 @@ namespace Acme.MyProject
 
         public async Task<SalesReportDto> GetSalesReportAsync(DateTime from, DateTime to, ReportGroupBy groupBy)
         {
+            var outputVat = 0;
             if (to.Date < from.Date)
             {
                 throw new UserFriendlyException("The end date is before the start date");
@@ -77,7 +78,10 @@ namespace Acme.MyProject
             var units = 0;
             foreach (var l in lines)
             {
-                points[BucketStart(l.Date, groupBy)].GrossSales += l.price * l.quantity;
+                var gross = l.price * l.quantity;
+                var vat = VatMath.VatIn(gross);
+                points[BucketStart(l.Date, groupBy)].GrossSales += gross - vat;       // sales without VAT
+                outputVat += vat;
                 units += l.quantity;
             }
             foreach (var o in lines.GroupBy(l => l.Id).Select(g => g.First()))
@@ -86,13 +90,16 @@ namespace Acme.MyProject
             }
 
             var returnQuery = await _returnRepository.GetQueryableAsync();
-            var returns = await returnQuery
-                .Where(r => r.Status == ReturnStatus.Accepted && r.Date >= start && r.Date < end)
-                .Select(r => new { r.Date, Amount = r.Order.OrderProducts!.Sum(p => p.price * p.quantity) })
-                .ToListAsync();
-            foreach (var r in returns)
+            var returnLines = await returnQuery
+    .Where(r => r.Status == ReturnStatus.Accepted && r.Date >= start && r.Date < end)
+    .SelectMany(r => r.Order.OrderProducts!, (r, p) => new { r.Date, p.price, p.quantity })
+    .ToListAsync();
+            foreach (var r in returnLines)
             {
-                points[BucketStart(r.Date, groupBy)].Returns += r.Amount;
+                var gross = r.price * r.quantity;
+                var vat = VatMath.VatIn(gross);
+                points[BucketStart(r.Date, groupBy)].Returns += gross - vat;
+                outputVat -= vat;
             }
 
             // cost of the units on the orders of this period; returned or failed orders were put back, so they are skipped
@@ -129,6 +136,11 @@ namespace Acme.MyProject
             summary.PurchasesTotal = await purchaseQuery.Where(p => p.Date >= start && p.Date < end)
                 .SumAsync(p => (int?)p.Total) ?? 0;
 
+            summary.InputVat = await purchaseQuery.Where(p => p.Date >= start && p.Date < end)
+    .SumAsync(p => (int?)p.VatAmount) ?? 0;
+            summary.OutputVat = outputVat;
+            summary.VatPayable = summary.OutputVat - summary.InputVat;
+
             var financeQuery = await _financeRepository.GetQueryableAsync();
             var cash = financeQuery.Where(e => e.Date >= start && e.Date < end);
             summary.CashIn = await cash.Where(e => e.Direction == CashDirection.In).SumAsync(e => (int?)e.Amount) ?? 0;
@@ -136,7 +148,7 @@ namespace Acme.MyProject
             summary.NetCashFlow = summary.CashIn - summary.CashOut;          // NCF = TCI - TCO
 
             var top = lines.GroupBy(l => l.ProductId)
-                .Select(g => new { ProductId = g.Key, Units = g.Sum(x => x.quantity), Revenue = g.Sum(x => x.price * x.quantity) })
+                .Select(g => new { ProductId = g.Key, Units = g.Sum(x => x.quantity), Revenue = g.Sum(x => x.price * x.quantity - VatMath.VatIn(x.price * x.quantity)) })
                 .OrderByDescending(x => x.Revenue).Take(10).ToList();
             var topIds = top.Select(t => t.ProductId).ToList();
             var names = (await _productRepository.GetListAsync(p => topIds.Contains(p.Id)))
@@ -174,7 +186,7 @@ namespace Acme.MyProject
                 .ToListAsync();
 
             var sums = lines.GroupBy(l => l.ProductId)
-                .Select(g => new { ProductId = g.Key, Units = g.Sum(x => x.quantity), Revenue = g.Sum(x => x.price * x.quantity) })
+                .Select(g => new { ProductId = g.Key, Units = g.Sum(x => x.quantity), Revenue = g.Sum(x => x.price * x.quantity - VatMath.VatIn(x.price * x.quantity)) })
                 .Where(x => x.Units > 0).ToList();
 
             var ids = sums.Select(s => s.ProductId).ToList();

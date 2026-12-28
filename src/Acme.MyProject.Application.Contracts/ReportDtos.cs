@@ -28,6 +28,9 @@ namespace Acme.MyProject
         public int CashIn { get; set; }
         public int CashOut { get; set; }
         public int NetCashFlow { get; set; }
+        public int OutputVat { get; set; }      // VAT inside sales, minus VAT inside returns
+        public int InputVat { get; set; }       // VAT paid on purchases
+        public int VatPayable { get; set; }     // output minus input
     }
 
     public class TopProductDto

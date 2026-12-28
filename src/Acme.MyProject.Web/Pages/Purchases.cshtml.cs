@@ -18,53 +18,28 @@ namespace Acme.MyProject.Web.Pages
         private readonly IPurchaseAppService _purchaseAppService;
         private readonly ISupplierAppService _supplierAppService;
         private readonly IWarehouseAppService _warehouseAppService;
+        private readonly IInventoryAppService _inventoryAppService;
         private readonly IUnitOfWorkManager _unitOfWorkManager;
 
         public PurchasesModel(IPurchaseAppService purchaseAppService, ISupplierAppService supplierAppService,
-            IWarehouseAppService warehouseAppService, IUnitOfWorkManager unitOfWorkManager)
+            IWarehouseAppService warehouseAppService, IInventoryAppService inventoryAppService,
+            IUnitOfWorkManager unitOfWorkManager)
         {
             _purchaseAppService = purchaseAppService;
             _supplierAppService = supplierAppService;
             _warehouseAppService = warehouseAppService;
+            _inventoryAppService = inventoryAppService;
             _unitOfWorkManager = unitOfWorkManager;
         }
 
         public List<SelectListItem> SupplierList { get; set; }
         public List<SelectListItem> WarehouseList { get; set; }
 
-
-        public async Task<IActionResult> OnGetReceiptAsync(int id)
-        {
-            var r = await _purchaseAppService.GetAsync(id);
-            return new JsonResult(new
-            {
-                id = r.Id,
-                date = r.Date.ToString("g"),
-                supplier = r.SupplierName,
-                warehouse = r.WarehouseName,
-                subtotal = r.Subtotal,
-                vat = r.VatAmount,
-                total = r.Total,
-                downPayment = r.DownPaymentAmount + " (" + r.DownPaymentPercent + "%)",
-                lines = r.Lines.Select(l => new
-                {
-                    product = l.ProductName,
-                    quantity = l.Quantity,
-                    unitCost = l.UnitCost,
-                    vat = l.Vat,
-                    total = l.LineTotal
-                })
-            });
-        }
         public async Task OnGetAsync()
         {
             var suppliers = await _supplierAppService.GetListAsync();
             SupplierList = suppliers.Where(s => s.IsActive)
-                .Select(s => new SelectListItem
-                {
-                    Text = string.IsNullOrWhiteSpace(s.Name) ? s.UserName : s.Name,
-                    Value = s.Id.ToString()
-                }).ToList();
+                .Select(s => new SelectListItem { Text = s.Name, Value = s.Id.ToString() }).ToList();
             var warehouses = await _warehouseAppService.GetListAsync();
             WarehouseList = warehouses.Select(w => new SelectListItem { Text = w.Name, Value = w.Id.ToString() }).ToList();
         }
@@ -91,10 +66,35 @@ namespace Acme.MyProject.Web.Pages
             return PagedJson.Create(items, result.TotalCount, page, size);
         }
 
-        public async Task<IActionResult> OnGetPricesAsync(int supplierId)
+        // every product, so the admin can type a cost for any of them
+        public async Task<IActionResult> OnGetProductsAsync()
         {
-            var prices = await _purchaseAppService.GetSupplierPricesAsync(supplierId);
-            return new JsonResult(prices.Select(p => new { productId = p.ProductId, name = p.ProductName, unitCost = p.UnitCost }));
+            var items = await _inventoryAppService.GetAllForRestockAsync();
+            return new JsonResult(items.Select(i => new { productId = i.ProductId, name = i.ProductName, stock = i.CurrentStock }));
+        }
+
+        public async Task<IActionResult> OnGetReceiptAsync(int id)
+        {
+            var r = await _purchaseAppService.GetAsync(id);
+            return new JsonResult(new
+            {
+                id = r.Id,
+                date = r.Date.ToString("g"),
+                supplier = r.SupplierName,
+                warehouse = r.WarehouseName,
+                subtotal = r.Subtotal,
+                vat = r.VatAmount,
+                total = r.Total,
+                downPayment = r.DownPaymentAmount + " (" + r.DownPaymentPercent + "%)",
+                lines = r.Lines.Select(l => new
+                {
+                    product = l.ProductName,
+                    quantity = l.Quantity,
+                    unitCost = l.UnitCost,
+                    vat = l.Vat,
+                    total = l.LineTotal
+                })
+            });
         }
 
         public async Task<IActionResult> OnPostCreateAsync([FromBody] CreatePurchaseDto input)

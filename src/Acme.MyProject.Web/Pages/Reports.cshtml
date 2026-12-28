@@ -91,7 +91,8 @@
 
         function cards(s) {
             var items = [
-                ['Gross sales', s.grossSales], ['Returns', s.returns], ['Net sales', s.netSales],
+                ['Output VAT', s.outputVat], ['Input VAT', s.inputVat], ['VAT payable', s.vatPayable],
+                ['Gross sales (ex VAT)', s.grossSales], ['Returns', s.returns], ['Net sales', s.netSales],
                 ['Cost of goods', s.costOfGoods], ['Gross profit', s.grossProfit], ['Margin %', s.marginPercent],
                 ['Orders', s.orders], ['Units sold', s.unitsSold], ['Avg order value', s.averageOrderValue],
                 ['Purchases', s.purchasesTotal], ['Cash in (TCI)', s.cashIn], ['Cash out (TCO)', s.cashOut],
@@ -103,7 +104,7 @@
                 var col = document.createElement('div');
                 col.className = 'col-6 col-md-3 col-lg-2';
                 var card = document.createElement('div');
-                card.className = 'card p-2';
+                card.className = 'card p-2 metric-card';
                 var small = document.createElement('small'); small.textContent = i[0];
                 var h = document.createElement('h5'); h.textContent = i[1];
                 card.appendChild(small); card.appendChild(h); col.appendChild(card);

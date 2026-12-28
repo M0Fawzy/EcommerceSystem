@@ -27,8 +27,10 @@ namespace Acme.MyProject
         private readonly IRepository<OrderProduct,int> _OrderProductRepository;
         private readonly IRepository<Inventory, int> _inventoryRepository;
         private readonly ICartOwner _cartOwner;
+        private readonly JournalPoster _journalPoster;
 
-        public CartAppService( IRepository<Cart,int> CartRepository, IRepository<Order, int> OrderRepository, IRepository<OrderProduct,int> OrderProductRepository, IRepository<Inventory, int> inventoryRepository, StockMovementRecorder stockMovementRecorder, WalletRecorder walletRecorder , ICartOwner cartOwner)
+
+        public CartAppService( IRepository<Cart,int> CartRepository, IRepository<Order, int> OrderRepository, IRepository<OrderProduct,int> OrderProductRepository, IRepository<Inventory, int> inventoryRepository, StockMovementRecorder stockMovementRecorder, WalletRecorder walletRecorder , ICartOwner cartOwner, JournalPoster journalPoster)
         {
             _CartRepository=CartRepository;
             _OrderRepository = OrderRepository;
@@ -37,6 +39,7 @@ namespace Acme.MyProject
             _stockMovementRecorder = stockMovementRecorder;
             _walletRecorder= walletRecorder;
             _cartOwner = cartOwner;
+            _journalPoster = journalPoster;
         }
         [Authorize]
         public async Task MergeGuestCartAsync()
@@ -182,6 +185,7 @@ namespace Acme.MyProject
             if (payWithWallet && total > 0)
             {
                 await _walletRecorder.DebitAsync(uid.Value, total, WalletTransactionType.Payment, o.Id);
+                await _journalPoster.PostCheckoutAsync(o.Id);
             }
 
             await _CartRepository.DeleteManyAsync(cart, autoSave: true);

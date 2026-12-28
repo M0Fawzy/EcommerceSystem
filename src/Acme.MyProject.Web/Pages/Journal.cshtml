@@ -1,0 +1,95 @@
+﻿@page
+@model Acme.MyProject.Web.Pages.JournalModel
+@using Microsoft.AspNetCore.Mvc.Localization
+@using Acme.MyProject.Localization
+@inject IHtmlLocalizer<MyProjectResource> L
+@{
+    ViewData["Title"] = "Journal";
+}
+<h1>@L["Menu:Journal"]</h1>
+
+<form id="jForm" class="row g-2 my-3">
+    <div class="col-md-3"><label>From</label><input id="jFrom" type="date" class="form-control" /></div>
+    <div class="col-md-3"><label>To</label><input id="jTo" type="date" class="form-control" /></div>
+    <div class="col-md-3"><label>Source</label>
+        <select id="jSource" asp-items="Model.SourceList" class="form-select"><option value="">All</option></select></div>
+    <div class="col-md-3 d-flex align-items-end"><button class="btn btn-accent" type="submit"><i class="bi bi-funnel"></i> Filter</button></div>
+</form>
+
+<table class=" table table-striped">
+    <thead><tr><th>Entry</th><th>Date</th><th>Description</th><th>Source</th><th style="width:55%">Lines</th></tr></thead>
+    <tbody id="jRows"></tbody>
+</table>
+<div id="jPager" class="pager"></div>
+
+<style>
+    .table thead th {
+        font-weight: bold;
+    }
+
+    .journal-lines th, .journal-lines td {
+        border: 0;
+        padding: .2rem .5rem;
+        background: transparent;
+    }
+
+    .journal-lines .num {
+        direction: ltr;
+        text-align: right;
+        width: 110px;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .journal-lines .indent {
+        padding-inline-start: 2rem;
+    }
+
+    .journal-lines .total td {
+        border-top: 1px solid #dfe3ea;
+    }
+</style>
+@section Scripts {
+    <script src="~/js/pager.js" asp-append-version="true"></script>
+    <script>
+        var pager = createPager({
+            url: '?handler=Data', tbody: 'jRows', pager: 'jPager', colspan: 5, empty: 'No entries',
+            extra: function () {
+                return {
+                    from: document.getElementById('jFrom').value,
+                    to: document.getElementById('jTo').value,
+                    source: document.getElementById('jSource').value
+                };
+            },
+            renderRow: function (e) {
+                var el = pagerUi.el, td = pagerUi.td;
+
+                var inner = el('table', { class: 'table table-sm mb-0 journal-lines' });
+                inner.appendChild(el('thead', null, el('tr', null,
+                    el('th', { text: 'Account' }),
+                    el('th', { class: 'num', text: 'Debit' }),
+                    el('th', { class: 'num', text: 'Credit' }))));
+
+                var body = el('tbody');
+                var dr = 0, cr = 0;
+                e.lines.forEach(function (l) {
+                    var isDebit = l.side === 'Dr';
+                    if (isDebit) dr += l.amount; else cr += l.amount;
+                    var name = el('td', { class: isDebit ? '' : 'indent' }, l.account);
+                    if (l.party) name.appendChild(el('small', { class: 'text-muted ms-2', text: l.party }));
+                    body.appendChild(el('tr', null, name,
+                        el('td', { class: 'num', text: isDebit ? l.amount : '' }),
+                        el('td', { class: 'num', text: isDebit ? '' : l.amount })));
+                });
+                body.appendChild(el('tr', { class: 'fw-bold total' },
+                    el('td', { text: 'Total' }),
+                    el('td', { class: 'num', text: dr }),
+                    el('td', { class: 'num', text: cr })));
+                inner.appendChild(body);
+
+                return el('tr', null, td('#' + e.id), td(e.date), td(e.description), td(e.source), el('td', null, inner));
+            }
+        });
+        document.getElementById('jForm').addEventListener('submit', function (ev) { ev.preventDefault(); pager.load(1); });
+        pager.load(1);
+    </script>
+}

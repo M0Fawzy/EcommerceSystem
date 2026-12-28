@@ -284,3 +284,9 @@ body:not(.abp-application-layout) {
         border: 1px solid #dfe3ea;
         box-shadow: 0 2px 8px rgba(22, 32, 56, .08);
     }
+.metric-card {
+    border: 1px solid #e7e9ec;
+    border-radius: .5rem;
+    box-shadow: 0 2px 8px rgba(22, 32, 56, .06);
+    background: #fff;
+}

@@ -17,11 +17,13 @@ namespace Acme.MyProject
     {
         private readonly IRepository<FinanceEntry, int> _repository;
         private readonly FinanceRecorder _recorder;
+        private readonly JournalPoster _journalPoster;
 
-        public FinanceAppService(IRepository<FinanceEntry, int> repository, FinanceRecorder recorder)
+        public FinanceAppService(IRepository<FinanceEntry, int> repository, FinanceRecorder recorder, JournalPoster journalPoster)
         {
             _repository = repository;
             _recorder = recorder;
+            _journalPoster = journalPoster;
         }
 
         public async Task<CashSummaryDto> GetSummaryAsync(DateTime? from, DateTime? to)
@@ -103,13 +105,18 @@ namespace Acme.MyProject
                 throw new UserFriendlyException($"The description must be at most {FinanceConsts.MaxNoteLength} characters");
             }
 
+            FinanceEntry? entry;
             if (input.IsRevenue)
             {
-                await _recorder.RecordInAsync(FinanceCategory.ManualRevenue, input.Amount, description);
+                entry = await _recorder.RecordInAsync(FinanceCategory.ManualRevenue, input.Amount, description);
             }
             else
             {
-                await _recorder.RecordOutAsync(FinanceCategory.ManualExpense, input.Amount, description);
+                entry = await _recorder.RecordOutAsync(FinanceCategory.ManualExpense, input.Amount, description);
+            }
+            if (entry != null)
+            {
+                await _journalPoster.PostManualAsync(entry);
             }
         }
 

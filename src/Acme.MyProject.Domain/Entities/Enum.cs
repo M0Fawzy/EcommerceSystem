@@ -44,7 +44,15 @@ namespace Acme.MyProject.Entities
         public enum CashDirection { In, Out }
         public enum TripPartyType { Delegate, Carrier }
         public enum StatementPartyType { Supplier, Delegate, Carrier, Client }
-        public enum FinanceCategory { OrderPayment, CashHandover, SupplierPayment, VisaRefund, ManualRevenue, ManualExpense, TripFee, CarrierCash }
+        public enum FinanceCategory { OrderPayment, CashHandover, SupplierPayment, VisaRefund, ManualRevenue, ManualExpense, TripFee, CarrierCash, VatPayment }
         public enum ReportGroupBy { Day, Week, Month }
+        public enum AccountType { Asset, Liability, Equity, Revenue, Expense }
+        public enum JournalKind { Normal, Reversal }
+        public enum JournalPartyType { None, Supplier, Delegate, Carrier, Client }
+        public enum JournalSource
+        {
+            Opening, Purchase, SupplierPayment, Sale, Handover, FailedDelivery, Return,
+            TripFeeEarned, TripFeeSettled, ManualRevenue, ManualExpense, StocktakeLoss, StocktakeGain, VatSettlement, OrderPlaced, OrderRejected, OpeningStock
+        }
     }
 }

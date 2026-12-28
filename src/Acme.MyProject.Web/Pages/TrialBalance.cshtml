@@ -1,0 +1,63 @@
+﻿@page
+@model Acme.MyProject.Web.Pages.TrialBalanceModel
+@using Microsoft.AspNetCore.Mvc.Localization
+@using Acme.MyProject.Localization
+@inject IHtmlLocalizer<MyProjectResource> L
+@{
+    ViewData["Title"] = "Trial balance";
+}
+<h1>@L["Menu:TrialBalance"]</h1>
+
+<form id="tForm" class="row g-2 my-3">
+    <div class="col-md-3"><label>As of</label><input id="tDate" type="date" class="form-control" /></div>
+    <div class="col-md-3 d-flex align-items-end"><button class="btn btn-accent" type="submit">Show</button></div>
+</form>
+
+<div id="tStatus" class="fw-bold mb-2"></div>
+<table class=" table table-striped">
+    <thead><tr><th>Code</th><th>Account</th><th>Type</th><th>Debit</th><th>Credit</th></tr></thead>
+    <tbody id="tRows"></tbody>
+    <tfoot><tr class="fw-bold"><td colspan="3">Total</td><td id="tDebit"></td><td id="tCredit"></td></tr></tfoot>
+</table>
+
+<style>
+    .table thead th {
+        font-weight: bold;
+    }
+
+    .ok {
+        color: #1d7f74;
+    }
+
+    .bad {
+        color: #c0453a;
+    }
+</style>
+@section Scripts {
+    <script>
+        function cell(v) { var td = document.createElement('td'); td.textContent = v == null ? '' : v; return td; }
+
+        function load() {
+            var date = document.getElementById('tDate').value;
+            fetch('?handler=Data' + (date ? '&asOf=' + date : ''))
+                .then(function (res) { if (!res.ok) throw new Error(); return res.json(); })
+                .then(function (t) {
+                    var body = document.getElementById('tRows');
+                    body.textContent = '';
+                    t.rows.forEach(function (r) {
+                        var tr = document.createElement('tr');
+                        [r.code, r.name, r.type, r.debit, r.credit].forEach(function (v) { tr.appendChild(cell(v)); });
+                        body.appendChild(tr);
+                    });
+                    document.getElementById('tDebit').textContent = t.totalDebit;
+                    document.getElementById('tCredit').textContent = t.totalCredit;
+                    var s = document.getElementById('tStatus');
+                    s.textContent = t.balanced ? 'Balanced: total debits equal total credits.' : 'NOT BALANCED: an entry is wrong.';
+                    s.className = 'fw-bold mb-2 ' + (t.balanced ? 'ok' : 'bad');
+                })
+                .catch(function () { document.getElementById('tStatus').textContent = 'Could not load'; });
+        }
+        document.getElementById('tForm').addEventListener('submit', function (ev) { ev.preventDefault(); load(); });
+        load();
+    </script>
+}

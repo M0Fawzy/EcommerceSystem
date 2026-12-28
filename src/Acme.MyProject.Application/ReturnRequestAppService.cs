@@ -28,9 +28,10 @@ namespace Acme.MyProject
         private readonly WalletRecorder _walletRecorder;
         private readonly CostLayerRecorder _costLayerRecorder;
         private readonly IRepository<Carrier, int> _carrierRepository;
+        private readonly JournalPoster _journalPoster;
 
         public ReturnRequestAppService(IRepository<ReturnRequest, int> returnRepository,
-            IRepository<Order, int> orderRepository, StockMovementRecorder stockMovementRecorder, WalletRecorder walletRecorder, IRepository<Inventory, int> inventoryRepository, IRepository<StockMovement, int> stockMovementRepository, CostLayerRecorder costLayerRecorder, IRepository<Carrier, int> carrierRepository)
+            IRepository<Order, int> orderRepository, StockMovementRecorder stockMovementRecorder, WalletRecorder walletRecorder, IRepository<Inventory, int> inventoryRepository, IRepository<StockMovement, int> stockMovementRepository, CostLayerRecorder costLayerRecorder, IRepository<Carrier, int> carrierRepository, JournalPoster journalPoster)
         {
             _returnRepository = returnRepository;
             _orderRepository = orderRepository;
@@ -40,6 +41,7 @@ namespace Acme.MyProject
             _stockMovementRepository = stockMovementRepository;
             _costLayerRecorder = costLayerRecorder;
             _carrierRepository = carrierRepository;
+            _journalPoster = journalPoster;
         }
 
         public async Task RequestAsync(int orderId, ReturnReason reason, string? note)
@@ -176,6 +178,7 @@ namespace Acme.MyProject
             request.CarrierId = carrierId;
             request.Status = ReturnStatus.Accepted;
             await _returnRepository.UpdateAsync(request, autoSave: true);
+            await _journalPoster.PostReturnAsync(request);
         }
 
         [Authorize(Roles = "admin")]

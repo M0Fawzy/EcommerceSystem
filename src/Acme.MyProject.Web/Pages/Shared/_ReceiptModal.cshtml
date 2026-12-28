@@ -9,7 +9,7 @@
                 <div id="receiptError" class="text-danger"></div>
                 <dl class="row mb-3" id="receiptInfo"></dl>
                 <table class=" table table-striped">
-                    <thead><tr><th>Product</th><th>Quantity</th><th>Unit cost</th><th>VAT</th><th>Total</th></tr></thead>
+                    <thead><tr><th>Product</th><th>Quantity</th><th>Unit price with VAT</th><th>Unit price without VAT</th><th>VAT</th><th>Total</th></tr></thead>
                     <tbody id="receiptLines"></tbody>
                 </table>
             </div>
@@ -32,8 +32,8 @@
             .then(function(res) { if (!res.ok) throw new Error(); return res.json(); })
             .then(function(r) {
                 [["Date", r.date], ["Supplier", r.supplier], ["Warehouse", r.warehouse],
-                ["Subtotal", r.subtotal], ["VAT", r.vat], ["Total", r.total],
-                ["Down payment", r.downPayment]].forEach(function(pair) {
+                ["Price without VAT", r.subtotal], ["VAT", r.vat], ["Total with VAT", r.total],
+                ["Down payment", r.downPayment]].forEach(function (pair) {
                     var dt = document.createElement("dt");
                     dt.className = "col-sm-3";
                     dt.textContent = pair[0];
@@ -45,7 +45,7 @@
                 });
                 r.lines.forEach(function(l) {
                     var tr = document.createElement("tr");
-                    [l.product, l.quantity, l.unitCost, l.vat, l.total].forEach(function(v) {
+                    [l.product, l.quantity, Math.round(l.total / l.quantity), l.unitCost, l.vat, l.total].forEach(function (v) {
                         var td = document.createElement("td");
                         td.textContent = v;
                         tr.appendChild(td);

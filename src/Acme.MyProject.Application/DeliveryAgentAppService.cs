@@ -24,6 +24,7 @@ namespace Acme.MyProject
         private readonly IdentityUserManager _userManager;
         private readonly IdentityRoleManager _roleManager;
         private readonly FinanceRecorder _financeRecorder;
+        private readonly JournalPoster _journalPoster;
 
         public DeliveryAgentAppService(
             IRepository<DeliveryAgent, int> agentRepository,
@@ -31,7 +32,8 @@ namespace Acme.MyProject
             IRepository<Order, int> orderRepository,
             IdentityUserManager userManager,
             IdentityRoleManager roleManager,
-            FinanceRecorder financeRecorder)
+            FinanceRecorder financeRecorder,
+            JournalPoster journalPoster)
         {
             _agentRepository = agentRepository;
             _handoverRepository = handoverRepository;
@@ -39,6 +41,7 @@ namespace Acme.MyProject
             _userManager = userManager;
             _roleManager = roleManager;
             _financeRecorder = financeRecorder;
+            _journalPoster = journalPoster;
         }
 
         public async Task<List<DeliveryAgentDto>> GetListAsync()
@@ -183,6 +186,7 @@ namespace Acme.MyProject
             await _handoverRepository.InsertAsync(handover, autoSave: true);
             await _financeRecorder.RecordInAsync(FinanceCategory.CashHandover, amount,
                 $"Cash handover, delegate #{id}", handover.Id);
+            await _journalPoster.PostHandoverAsync(handover);
         }
 
         public async Task<List<AgentHandoverDto>> GetHandoversAsync(int id)

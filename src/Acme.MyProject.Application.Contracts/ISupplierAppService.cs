@@ -7,8 +7,9 @@ namespace Acme.MyProject
     public interface ISupplierAppService : IApplicationService
     {
         Task<List<SupplierDto>> GetListAsync();
-        Task CreateAsync(CreateSupplierDto input);
-        Task UpdateAsync(int id, UpdateSupplierDto input);
+        Task CreateAsync(CreateEditSupplierDto input);
+        Task UpdateAsync(int id, CreateEditSupplierDto input);
+        Task DeleteAsync(int id);
         Task PayDebtAsync(int id, int amount, string? note);
         Task<List<SupplierPaymentDto>> GetPaymentsAsync(int id);
     }

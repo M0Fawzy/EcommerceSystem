@@ -1,6 +1,5 @@
 ﻿using Acme.MyProject.Entities;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
@@ -10,7 +9,6 @@ using Volo.Abp;
 using Volo.Abp.Application.Services;
 using Volo.Abp.Domain.Entities;
 using Volo.Abp.Domain.Repositories;
-using Volo.Abp.Identity;
 using static Acme.MyProject.Entities.Enum;
 
 namespace Acme.MyProject
@@ -21,54 +19,46 @@ namespace Acme.MyProject
         private readonly IRepository<Supplier, int> _supplierRepository;
         private readonly IRepository<Purchase, int> _purchaseRepository;
         private readonly IRepository<SupplierPayment, int> _paymentRepository;
-        private readonly IdentityUserManager _userManager;
-        private readonly IdentityRoleManager _roleManager;
         private readonly FinanceRecorder _financeRecorder;
+        private readonly JournalPoster _journalPoster;
+
 
         public SupplierAppService(
             IRepository<Supplier, int> supplierRepository,
             IRepository<Purchase, int> purchaseRepository,
             IRepository<SupplierPayment, int> paymentRepository,
-            IdentityUserManager userManager,
-            IdentityRoleManager roleManager,
-            FinanceRecorder financeRecorder)
+            FinanceRecorder financeRecorder,
+            JournalPoster journalPoster)
         {
             _supplierRepository = supplierRepository;
             _purchaseRepository = purchaseRepository;
             _paymentRepository = paymentRepository;
-            _userManager = userManager;
-            _roleManager = roleManager;
-            _financeRecorder = financeRecorder; 
+            _financeRecorder = financeRecorder;
+            _journalPoster = journalPoster;
         }
 
         public async Task<List<SupplierDto>> GetListAsync()
         {
             var query = await _supplierRepository.GetQueryableAsync();
             var suppliers = await query
-                .OrderBy(s => s.User.UserName)
+                .OrderBy(s => s.Name)
                 .Select(s => new SupplierDto
                 {
                     Id = s.Id,
-                    UserId = s.UserId,
-                    UserName = s.User.UserName,
-                    Name = s.User.Name,
-                    Email = s.User.Email,
-                    Phone = s.User.PhoneNumber,
+                    Name = s.Name,
+                    Phone = s.Phone,
+                    Address = s.Address,
                     IsActive = s.IsActive
                 })
                 .ToListAsync();
 
             // debt = everything we bought minus everything we paid
             var purchases = await _purchaseRepository.GetQueryableAsync();
-            var bought = await purchases
-                .GroupBy(p => p.SupplierId)
-                .Select(g => new { Id = g.Key, Sum = g.Sum(p => p.Total) })
-                .ToListAsync();
+            var bought = await purchases.GroupBy(p => p.SupplierId)
+                .Select(g => new { Id = g.Key, Sum = g.Sum(p => p.Total) }).ToListAsync();
             var payments = await _paymentRepository.GetQueryableAsync();
-            var paid = await payments
-                .GroupBy(p => p.SupplierId)
-                .Select(g => new { Id = g.Key, Sum = g.Sum(p => p.Amount) })
-                .ToListAsync();
+            var paid = await payments.GroupBy(p => p.SupplierId)
+                .Select(g => new { Id = g.Key, Sum = g.Sum(p => p.Amount) }).ToListAsync();
 
             foreach (var s in suppliers)
             {
@@ -78,53 +68,53 @@ namespace Acme.MyProject
             return suppliers;
         }
 
-        public async Task CreateAsync(CreateSupplierDto input)
+        public async Task CreateAsync(CreateEditSupplierDto input)
         {
-            var userName = input.UserName?.Trim();
-            var email = input.Email?.Trim();
-            if (string.IsNullOrWhiteSpace(userName) || string.IsNullOrWhiteSpace(email))
+            Normalize(input);
+            await EnsureNameFreeAsync(input.Name!, null);
+            await _supplierRepository.InsertAsync(new Supplier
             {
-                throw new UserFriendlyException("Username and email are required");
-            }
-            if (string.IsNullOrEmpty(input.Password))
-            {
-                throw new UserFriendlyException("Password is required");
-            }
-
-            await EnsureRoleAsync();
-
-            var user = new IdentityUser(GuidGenerator.Create(), userName, email, CurrentTenant.Id)
-            {
-                Name = input.Name?.Trim()
-            };
-            (await _userManager.CreateAsync(user, input.Password)).CheckErrors();
-            if (!string.IsNullOrWhiteSpace(input.Phone))
-            {
-                (await _userManager.SetPhoneNumberAsync(user, input.Phone.Trim())).CheckErrors();
-            }
-            (await _userManager.AddToRoleAsync(user, AppRoles.Supplier)).CheckErrors();
-
-            await _supplierRepository.InsertAsync(new Supplier { UserId = user.Id }, autoSave: true);
+                Name = input.Name!,
+                Phone = input.Phone,
+                Address = input.Address,
+                IsActive = input.IsActive
+            }, autoSave: true);
         }
 
-        public async Task UpdateAsync(int id, UpdateSupplierDto input)
+        public async Task UpdateAsync(int id, CreateEditSupplierDto input)
         {
-            var query = await _supplierRepository.GetQueryableAsync();
-            var supplier = await query.Include(s => s.User).FirstOrDefaultAsync(s => s.Id == id);
+            Normalize(input);
+            var supplier = await _supplierRepository.FindAsync(id);
             if (supplier == null)
             {
                 throw new EntityNotFoundException(typeof(Supplier), id);
             }
-
-            supplier.User.Name = input.Name?.Trim();
-            (await _userManager.SetPhoneNumberAsync(supplier.User, Clean(input.Phone))).CheckErrors();
+            await EnsureNameFreeAsync(input.Name!, id);
+            supplier.Name = input.Name!;
+            supplier.Phone = input.Phone;
+            supplier.Address = input.Address;
             supplier.IsActive = input.IsActive;
             await _supplierRepository.UpdateAsync(supplier, autoSave: true);
         }
 
+        public async Task DeleteAsync(int id)
+        {
+            var supplier = await _supplierRepository.FindAsync(id);
+            if (supplier == null)
+            {
+                throw new EntityNotFoundException(typeof(Supplier), id);
+            }
+            if (await _purchaseRepository.AnyAsync(p => p.SupplierId == id)
+                || await _paymentRepository.AnyAsync(p => p.SupplierId == id))
+            {
+                throw new UserFriendlyException("This supplier has purchases or payments. Deactivate it instead.");
+            }
+            await _supplierRepository.DeleteAsync(supplier, autoSave: true);
+        }
+
         public async Task PayDebtAsync(int id, int amount, string? note)
         {
-            note = Clean(note);
+            note = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
             if (amount <= 0)
             {
                 throw new UserFriendlyException("Amount must be greater than zero");
@@ -153,8 +143,11 @@ namespace Acme.MyProject
                 RecordedByUserId = CurrentUser.Id,
                 Note = note
             }, autoSave: true);
+
+            await _journalPoster.PostSupplierPaymentAsync(payment);
+
             await _financeRecorder.RecordOutAsync(FinanceCategory.SupplierPayment, amount,
-    $"Debt payment, supplier #{id}", payment.Id);
+                $"Debt payment, supplier #{id}", payment.Id);
         }
 
         public async Task<List<SupplierPaymentDto>> GetPaymentsAsync(int id)
@@ -178,22 +171,42 @@ namespace Acme.MyProject
         private async Task<int> GetDebtAsync(int supplierId)
         {
             var purchases = await _purchaseRepository.GetQueryableAsync();
-            var bought = await purchases.Where(p => p.SupplierId == supplierId).SumAsync(p => p.Total);
+            var bought = await purchases.Where(p => p.SupplierId == supplierId).SumAsync(p => (int?)p.Total) ?? 0;
             var payments = await _paymentRepository.GetQueryableAsync();
-            var paid = await payments.Where(p => p.SupplierId == supplierId).SumAsync(p => p.Amount);
+            var paid = await payments.Where(p => p.SupplierId == supplierId).SumAsync(p => (int?)p.Amount) ?? 0;
             return bought - paid;
         }
 
-        private async Task EnsureRoleAsync()
+        private static void Normalize(CreateEditSupplierDto input)
         {
-            if (await _roleManager.FindByNameAsync(AppRoles.Supplier) != null)
+            input.Name = input.Name?.Trim();
+            input.Phone = string.IsNullOrWhiteSpace(input.Phone) ? null : input.Phone.Trim();
+            input.Address = string.IsNullOrWhiteSpace(input.Address) ? null : input.Address.Trim();
+
+            if (string.IsNullOrWhiteSpace(input.Name))
             {
-                return;
+                throw new UserFriendlyException("Name cannot be empty");
             }
-            var role = new IdentityRole(GuidGenerator.Create(), AppRoles.Supplier, CurrentTenant.Id);
-            (await _roleManager.CreateAsync(role)).CheckErrors();
+            if (input.Name.Length > SupplierConsts.MaxNameLength)
+            {
+                throw new UserFriendlyException($"Name must be at most {SupplierConsts.MaxNameLength} characters");
+            }
+            if (input.Phone != null && input.Phone.Length > SupplierConsts.MaxPhoneLength)
+            {
+                throw new UserFriendlyException($"Phone must be at most {SupplierConsts.MaxPhoneLength} characters");
+            }
+            if (input.Address != null && input.Address.Length > SupplierConsts.MaxAddressLength)
+            {
+                throw new UserFriendlyException($"Address must be at most {SupplierConsts.MaxAddressLength} characters");
+            }
         }
 
-        private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        private async Task EnsureNameFreeAsync(string name, int? exceptId)
+        {
+            if (await _supplierRepository.AnyAsync(s => s.Name == name && s.Id != exceptId))
+            {
+                throw new UserFriendlyException("A supplier with this name already exists");
+            }
+        }
     }
 }

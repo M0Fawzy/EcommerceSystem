@@ -1,0 +1,107 @@
+﻿@page
+@model Acme.MyProject.Web.Pages.GeneralLedgerModel
+@using Microsoft.AspNetCore.Mvc.Localization
+@using Acme.MyProject.Localization
+@inject IHtmlLocalizer<MyProjectResource> L
+@{
+    ViewData["Title"] = "General ledger";
+}
+<h1>@L["Menu:GeneralLedger"]</h1>
+
+<form id="gForm" class="row g-2 my-3">
+    <div class="col-md-3"><label>Account</label><select id="gAccount" class="form-select"></select></div>
+    <div class="col-md-2"><label>From</label><input id="gFrom" type="date" class="form-control" /></div>
+    <div class="col-md-2"><label>To</label><input id="gTo" type="date" class="form-control" /></div>
+    <div class="col-md-2">
+        <label>Party type</label>
+        <select id="gParty" class="form-select">
+            <option value="">Any</option>
+            <option>Supplier</option>
+            <option>Delegate</option>
+            <option>Carrier</option>
+            <option>Client</option>
+        </select>
+    </div>
+    <div class="col-md-2">
+        <label>Party</label>
+        <select id="gKey" class="form-select"><option value="">All</option></select>
+    </div>
+    <div class="col-md-1 d-flex align-items-end"><button class="btn btn-accent" type="submit">Show</button></div>
+</form>
+
+<div id="gMessage" class="text-muted"></div>
+<div id="gSummary" class="fw-bold mb-2"></div>
+<table class=" table table-striped">
+    <thead><tr><th>Date</th><th>Entry</th><th>Description</th><th>Source</th><th>Party</th><th>Debit</th><th>Credit</th><th>Balance</th></tr></thead>
+    <tbody id="gRows"></tbody>
+</table>
+<p id="gHint" class="text-muted"></p>
+
+<style>
+    .table thead th {
+        font-weight: bold;
+    }
+</style>
+@section Scripts {
+    <script>
+        function cell(v) { var td = document.createElement('td'); td.textContent = v == null ? '' : v; return td; }
+
+        fetch('?handler=Accounts').then(function (r) { return r.json(); }).then(function (items) {
+            var sel = document.getElementById('gAccount');
+            items.forEach(function (a) {
+                var o = document.createElement('option'); o.value = a.id; o.textContent = a.name; sel.appendChild(o);
+            });
+            if (items.length === 0) document.getElementById('gMessage').textContent = 'No accounts yet: post the opening entry first.';
+        });
+
+        document.getElementById('gParty').addEventListener('change', function () {
+            var sel = document.getElementById('gKey');
+            sel.textContent = '';
+            var all = document.createElement('option');
+            all.value = ''; all.textContent = 'All';
+            sel.appendChild(all);
+            if (!this.value) return;
+            fetch('?handler=Parties&type=' + this.value)
+                .then(function (r) { return r.json(); })
+                .then(function (items) {
+                    items.forEach(function (p) {
+                        var o = document.createElement('option');
+                        o.value = p.id; o.textContent = p.name;
+                        sel.appendChild(o);
+                    });
+                });
+        });
+
+        document.getElementById('gForm').addEventListener('submit', function (ev) {
+            ev.preventDefault();
+            var msg = document.getElementById('gMessage');
+            var account = document.getElementById('gAccount').value;
+            if (!account) return;
+            msg.textContent = 'Loading...';
+            var p = new URLSearchParams({ accountId: account });
+            [['from', 'gFrom'], ['to', 'gTo'], ['partyType', 'gParty'], ['partyKey', 'gKey']].forEach(function (x) {
+                var v = document.getElementById(x[1]).value;
+                if (v) p.set(x[0], v);
+            });
+            fetch('?handler=Data&' + p.toString())
+                .then(function (res) { if (!res.ok) throw new Error(); return res.json(); })
+                .then(function (l) {
+                    msg.textContent = l.rows.length === 0 ? 'No lines in this period' : '';
+                    document.getElementById('gSummary').textContent =
+                        l.account + '   |   Opening: ' + l.opening + '   |   Closing: ' + l.closing;
+                    document.getElementById('gHint').textContent =
+                        'Balance shown on the ' + l.side + ' side (it grows when the account is ' + l.side + 'ed).'
+                        + (l.truncated ? ' Only the first 2000 lines are shown: narrow the dates.' : '');
+                    var body = document.getElementById('gRows');
+                    body.textContent = '';
+                    l.rows.forEach(function (r) {
+                        var tr = document.createElement('tr');
+                        [r.date, '#' + r.entry, r.description, r.source, r.party, r.debit, r.credit, r.balance]
+                            .forEach(function (v) { tr.appendChild(cell(v)); });
+                        body.appendChild(tr);
+                    });
+                })
+                .catch(function () { msg.textContent = 'Could not load the ledger'; });
+        });
+    </script>
+}

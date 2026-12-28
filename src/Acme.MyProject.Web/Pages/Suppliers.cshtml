@@ -20,27 +20,39 @@
 
 <table class=" table table-striped">
     <thead>
-        <tr><th>Name</th><th>Phone</th><th>Active</th><th>We owe</th><th>Actions</th></tr>
+        <tr><th>Name</th><th>Phone</th><th>Address</th><th>Active</th><th>We owe</th><th>Actions</th></tr>
     </thead>
     <tbody>
         @foreach (var s in Model.Suppliers)
         {
-            var display = string.IsNullOrWhiteSpace(s.Name) ? s.UserName : s.Name;
             <tr>
-                <td>@display<br /><small class="text-muted">@s.UserName</small></td>
+                <td>@s.Name</td>
                 <td>@s.Phone</td>
+                <td>@s.Address</td>
                 <td>@(s.IsActive ? "Yes" : "No")</td>
                 <td>@s.Debt @L["Shop:Currency"]</td>
                 <td>
                     <button type="button" class="btn btn-brand btn-sm" style="border-radius:20px"
+                            data-bs-toggle="modal" data-bs-target="#editModal"
+                            data-id="@s.Id" data-name="@s.Name" data-phone="@s.Phone"
+                            data-address="@s.Address" data-active="@s.IsActive.ToString().ToLower()"
+                            onclick="populateEditModal(this)">
+                        <i class="bi bi-pencil"></i> Edit
+                    </button>
+                    <button type="button" class="btn btn-brand-outline btn-sm" style="border-radius:20px"
                             data-bs-toggle="modal" data-bs-target="#payModal"
-                            data-id="@s.Id" data-name="@display" data-debt="@s.Debt"
+                            data-id="@s.Id" data-name="@s.Name" data-debt="@s.Debt"
                             onclick="populatePayModal(this)" disabled="@(s.Debt <= 0)">
                         <i class="bi bi-cash-coin"></i> Pay debt
                     </button>
                     <button type="button" class="btn btn-brand-outline btn-sm" style="border-radius:20px"
-                            data-id="@s.Id" data-name="@display" onclick="showPayments(this)">
+                            data-id="@s.Id" data-name="@s.Name" onclick="showPayments(this)">
                         <i class="bi bi-list-ul"></i> Payments
+                    </button>
+                    <button type="button" class="btn btn-danger btn-sm" style="border-radius:20px"
+                            data-bs-toggle="modal" data-bs-target="#deleteModal"
+                            data-id="@s.Id" data-name="@s.Name" onclick="populateDeleteModal(this)">
+                        <i class="bi bi-trash"></i> Delete
                     </button>
                 </td>
             </tr>
@@ -57,15 +69,57 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
-                <div class="form-group"><label>Username</label><input name="userName" class="form-control" required /></div>
-                <div class="form-group mt-2"><label>Company / full name</label><input name="name" class="form-control" /></div>
-                <div class="form-group mt-2"><label>Email</label><input name="email" type="email" class="form-control" required /></div>
-                <div class="form-group mt-2"><label>Phone</label><input name="phone" class="form-control" /></div>
-                <div class="form-group mt-2"><label>Password</label><input name="password" type="password" autocomplete="new-password" class="form-control" required /></div>
+                <div class="form-group">
+                    <label>Name</label>
+                    <input name="name" class="form-control" required maxlength="@Acme.MyProject.SupplierConsts.MaxNameLength" />
+                </div>
+                <div class="form-group mt-2">
+                    <label>Phone</label>
+                    <input name="phone" class="form-control" maxlength="@Acme.MyProject.SupplierConsts.MaxPhoneLength" />
+                </div>
+                <div class="form-group mt-2">
+                    <label>Address</label>
+                    <input name="address" class="form-control" maxlength="@Acme.MyProject.SupplierConsts.MaxAddressLength" />
+                </div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
                 <button type="submit" class="btn btn-success">Create</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Edit -->
+<div class="modal fade" id="editModal" tabindex="-1">
+    <div class="modal-dialog">
+        <form method="post" asp-page-handler="Edit" class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Edit Supplier</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" name="id" id="editId" />
+                <div class="form-group">
+                    <label>Name</label>
+                    <input id="editName" name="name" class="form-control" required maxlength="@Acme.MyProject.SupplierConsts.MaxNameLength" />
+                </div>
+                <div class="form-group mt-2">
+                    <label>Phone</label>
+                    <input id="editPhone" name="phone" class="form-control" maxlength="@Acme.MyProject.SupplierConsts.MaxPhoneLength" />
+                </div>
+                <div class="form-group mt-2">
+                    <label>Address</label>
+                    <input id="editAddress" name="address" class="form-control" maxlength="@Acme.MyProject.SupplierConsts.MaxAddressLength" />
+                </div>
+                <div class="form-check mt-2">
+                    <input id="editActive" name="isActive" value="true" type="checkbox" class="form-check-input" />
+                    <label class="form-check-label" for="editActive">Active</label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="submit" class="btn btn-success">Save changes</button>
             </div>
         </form>
     </div>
@@ -99,6 +153,23 @@
     </div>
 </div>
 
+<!-- Delete -->
+<div class="modal fade" id="deleteModal" tabindex="-1">
+    <div class="modal-dialog">
+        <form id="deleteForm" method="post" asp-page-handler="Delete" class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Delete Supplier</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">Are you sure you want to delete <strong id="deleteName"></strong>?</div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-danger">Delete</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <!-- Payments history -->
 <div class="modal fade" id="paymentsModal" tabindex="-1">
     <div class="modal-dialog modal-lg">
@@ -119,11 +190,24 @@
 </div>
 
 <style>
-    .table thead { --bs-table-bg: #eef2ff; }
-    .table thead th { font-weight: bold; }
+    .table thead {
+        --bs-table-bg: #eef2ff;
+    }
+
+        .table thead th {
+            font-weight: bold;
+        }
 </style>
 @section Scripts {
     <script>
+        function populateEditModal(btn) {
+            document.getElementById("editId").value = btn.dataset.id;
+            document.getElementById("editName").value = btn.dataset.name || "";
+            document.getElementById("editPhone").value = btn.dataset.phone || "";
+            document.getElementById("editAddress").value = btn.dataset.address || "";
+            document.getElementById("editActive").checked = btn.dataset.active === "true";
+        }
+
         function populatePayModal(btn) {
             document.getElementById("payId").value = btn.dataset.id;
             document.getElementById("payTitle").textContent = "Pay " + btn.dataset.name;
@@ -131,6 +215,11 @@
             var amount = document.getElementById("payAmount");
             amount.value = "";
             amount.max = btn.dataset.debt;
+        }
+
+        function populateDeleteModal(btn) {
+            document.getElementById("deleteName").textContent = btn.dataset.name;
+            document.getElementById("deleteForm").action = '?handler=Delete&id=' + btn.dataset.id;
         }
 
         function showPayments(btn) {
@@ -142,12 +231,12 @@
             bootstrap.Modal.getOrCreateInstance(document.getElementById("paymentsModal")).show();
 
             fetch('?handler=Payments&id=' + btn.dataset.id)
-                .then(function (res) { if (!res.ok) throw new Error(); return res.json(); })
-                .then(function (items) {
+                .then(function(res) { if (!res.ok) throw new Error(); return res.json(); })
+                .then(function(items) {
                     msg.textContent = items.length === 0 ? "No payments yet." : "";
-                    items.forEach(function (p) {
+                    items.forEach(function(p) {
                         var tr = document.createElement("tr");
-                        [p.date, p.type, p.amount, p.purchaseId ? "#" + p.purchaseId : "", p.note].forEach(function (v) {
+                        [p.date, p.type, p.amount, p.purchaseId ? "#" + p.purchaseId : "", p.note].forEach(function(v) {
                             var td = document.createElement("td");
                             td.textContent = v == null ? "" : v;
                             tr.appendChild(td);
@@ -155,7 +244,7 @@
                         rows.appendChild(tr);
                     });
                 })
-                .catch(function () { msg.textContent = "Could not load the payments."; });
+                .catch(function() { msg.textContent = "Could not load the payments."; });
         }
     </script>
 }

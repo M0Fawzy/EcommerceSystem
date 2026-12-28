@@ -1,0 +1,64 @@
+﻿@page
+@model Acme.MyProject.Web.Pages.ProfitLossModel
+@using Microsoft.AspNetCore.Mvc.Localization
+@using Acme.MyProject.Localization
+@inject IHtmlLocalizer<MyProjectResource> L
+@{
+    ViewData["Title"] = "Profit & Loss";
+}
+<h1>@L["Menu:ProfitLoss"]</h1>
+<p class="text-muted">Built from the ledger: revenue and expense accounts for the period. Amounts are without VAT.</p>
+
+<form id="pForm" class="row g-2 my-3">
+    <div class="col-md-3"><label>From</label><input id="pFrom" type="date" class="form-control" required /></div>
+    <div class="col-md-3"><label>To</label><input id="pTo" type="date" class="form-control" required /></div>
+    <div class="col-md-3 d-flex align-items-end"><button class="btn btn-accent" type="submit">Show</button></div>
+</form>
+<div id="pMessage" class="text-danger"></div>
+
+<table class="table pl-table" style="max-width:640px">
+    <tbody id="pRows"></tbody>
+</table>
+<p id="pMargins" class="text-muted"></p>
+
+<style>
+    .pl-table td { border: 0; padding: .35rem .5rem; }
+    .pl-table .amt { direction: ltr; text-align: right; font-variant-numeric: tabular-nums; width: 140px; }
+    .pl-table .ded td:first-child { padding-inline-start: 2rem; }
+    .pl-table .tot td { border-top: 1px solid #dfe3ea; font-weight: bold; }
+</style>
+@section Scripts {
+    <script>
+        function ymd(d) {
+            return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        }
+
+        function load() {
+            var msg = document.getElementById('pMessage');
+            msg.textContent = '';
+            var p = new URLSearchParams({ from: document.getElementById('pFrom').value, to: document.getElementById('pTo').value });
+            fetch('?handler=Data&' + p.toString())
+                .then(function (res) { return res.json().then(function (d) { if (!res.ok) throw new Error(d.message); return d; }); })
+                .then(function (r) {
+                    var body = document.getElementById('pRows');
+                    body.textContent = '';
+                    r.lines.forEach(function (l) {
+                        var tr = document.createElement('tr');
+                        tr.className = l.total ? 'tot' : (l.deduction ? 'ded' : '');
+                        var name = document.createElement('td'); name.textContent = (l.deduction ? 'Less: ' : '') + l.label;
+                        var amt = document.createElement('td'); amt.className = 'amt'; amt.textContent = l.amount;
+                        tr.appendChild(name); tr.appendChild(amt); body.appendChild(tr);
+                    });
+                    document.getElementById('pMargins').textContent =
+                        'Gross margin: ' + r.grossMargin + '%   |   Net margin: ' + r.netMargin + '%';
+                })
+                .catch(function (e) { msg.textContent = e.message || 'Could not load'; });
+        }
+
+        var today = new Date();
+        document.getElementById('pFrom').value = ymd(new Date(today.getFullYear(), today.getMonth(), 1));
+        document.getElementById('pTo').value = ymd(today);
+        document.getElementById('pForm').addEventListener('submit', function (ev) { ev.preventDefault(); load(); });
+        load();
+    </script>
+}

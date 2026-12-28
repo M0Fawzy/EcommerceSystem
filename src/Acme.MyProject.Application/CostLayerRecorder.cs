@@ -15,20 +15,22 @@ namespace Acme.MyProject
         private readonly IRepository<CostLayer, int> _layerRepository;
         private readonly IRepository<CostConsumption, int> _consumptionRepository;
         private readonly IRepository<Product, int> _productRepository;
+        private readonly JournalPoster _journalPoster;
 
         public CostLayerRecorder(
             IRepository<CostLayer, int> layerRepository,
             IRepository<CostConsumption, int> consumptionRepository,
-            IRepository<Product, int> productRepository)
+            IRepository<Product, int> productRepository,
+            JournalPoster journalPoster)
         {
             _layerRepository = layerRepository;
             _consumptionRepository = consumptionRepository;
             _productRepository = productRepository;
+            _journalPoster = journalPoster;
         }
 
         // the guess used for stock that has no recorded cost: the price minus the markup
-        public static int OpeningCostFor(int price) => Math.Max(0, price - FinanceConsts.ProfitMarkup);
-
+        public static int OpeningCostFor(int price) => VatMath.CostFromPrice(price);
 
 
         public async Task AddAsync(int productId, int quantity, int unitCost, CostLayerSource source, int? purchaseLineId = null)
@@ -37,7 +39,7 @@ namespace Acme.MyProject
             {
                 return;
             }
-            await _layerRepository.InsertAsync(new CostLayer
+            var layer= await _layerRepository.InsertAsync(new CostLayer
             {
                 ProductId = productId,
                 PurchaseLineId = purchaseLineId,
@@ -48,6 +50,15 @@ namespace Acme.MyProject
                 QuantityRemaining = quantity,
                 UnitCost = unitCost
             }, autoSave: true);
+            var value = quantity * unitCost;
+            if (source == CostLayerSource.Opening)
+            {
+                await _journalPoster.PostOpeningStockAsync(layer.Id, value);
+            }
+            else if (source == CostLayerSource.Adjustment)
+            {
+                await _journalPoster.PostStockGainAsync(value);
+            }
             await RefreshPriceAsync(productId);
         }
 
@@ -100,6 +111,10 @@ namespace Acme.MyProject
             if (remaining > 0)
             {
                 throw new InvalidOperationException("Cost layers ran out: call EnsureAvailableAsync first");
+            }
+            if (orderId == null && cost > 0)
+            {
+                await _journalPoster.PostStockLossAsync((int)cost);        // a stocktake write-off
             }
             await RefreshPriceAsync(productId);
             return (int)cost;
@@ -157,7 +172,7 @@ namespace Acme.MyProject
             }
 
             var product = await _productRepository.FindAsync(productId);
-            var price = oldestCost.Value + FinanceConsts.ProfitMarkup;
+            var price = VatMath.PriceFor(oldestCost.Value);
             if (product != null && product.Price != price)
             {
                 product.Price = price;

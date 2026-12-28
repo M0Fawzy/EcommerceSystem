@@ -1,0 +1,76 @@
+﻿@page
+@model Acme.MyProject.Web.Pages.VatReturnModel
+@using Microsoft.AspNetCore.Mvc.Localization
+@using Acme.MyProject.Localization
+@inject IHtmlLocalizer<MyProjectResource> L
+@{
+    ViewData["Title"] = "VAT return";
+}
+@if (Model.Info != null) { <div class="alert alert-success">@Model.Info</div> }
+@if (Model.Error != null) { <div class="alert alert-danger">@Model.Error</div> }
+
+<h1>@L["Menu:VatReturn"]</h1>
+<p class="text-muted">Output VAT (inside the prices customers paid, minus returns) minus input VAT (paid to suppliers). Settle a month only after it has ended, and settle months in order.</p>
+
+<form method="post" asp-page-handler="Settle" class="row g-2 mb-3">
+    <div class="col-md-2"><label>Year</label>
+        <input id="vYear" name="year" type="number" class="form-control" value="@Model.Year" /></div>
+    <div class="col-md-3"><label>Month</label>
+        <select id="vMonth" name="month" class="form-select">
+            @for (int m = 1; m <= 12; m++)
+            {
+                <option value="@m" selected="@(m == Model.Month)">@System.Globalization.CultureInfo.InvariantCulture.DateTimeFormat.GetMonthName(m)</option>
+            }
+        </select></div>
+    <div class="col-md-7 d-flex align-items-end gap-2">
+        <button type="button" id="vShow" class="btn btn-accent">Show</button>
+        <button type="submit" class="btn btn-brand" onclick="return confirm('Book this VAT payment as cash out and close the month?')">Settle month</button>
+    </div>
+</form>
+
+<div id="vMessage" class="text-muted"></div>
+<dl class="row" id="vInfo"></dl>
+
+<h4 class="mt-4">Settled months</h4>
+<table class=" table table-striped">
+    <thead><tr><th>Month</th><th>Settled on</th><th>Output VAT</th><th>Input VAT</th><th>Credit brought</th><th>Paid</th><th>Credit carried</th></tr></thead>
+    <tbody id="vRows"></tbody>
+</table>
+
+<style>
+    .table thead th { font-weight: bold; }
+</style>
+@section Scripts {
+    <script>
+        function show() {
+            var msg = document.getElementById('vMessage'), info = document.getElementById('vInfo');
+            info.textContent = ''; msg.textContent = 'Loading...';
+            var y = document.getElementById('vYear').value, m = document.getElementById('vMonth').value;
+            fetch('?handler=Preview&year=' + y + '&month=' + m)
+                .then(function (res) { return res.json().then(function (d) { if (!res.ok) throw new Error(d.message); return d; }); })
+                .then(function (p) {
+                    msg.textContent = p.settled ? 'This month is already settled.' : '';
+                    [['Output VAT', p.output], ['Input VAT', p.input], ['Credit brought forward', p.credit],
+                     ['To pay', p.pay], ['Credit carried forward', p.carry]].forEach(function (pair) {
+                        var dt = document.createElement('dt'); dt.className = 'col-sm-3'; dt.textContent = pair[0];
+                        var dd = document.createElement('dd'); dd.className = 'col-sm-9'; dd.textContent = pair[1];
+                        info.appendChild(dt); info.appendChild(dd);
+                    });
+                })
+                .catch(function (e) { msg.textContent = e.message || 'Could not load'; });
+        }
+        document.getElementById('vShow').addEventListener('click', show);
+        show();
+
+        fetch('?handler=History').then(function (r) { return r.json(); }).then(function (rows) {
+            var body = document.getElementById('vRows');
+            rows.forEach(function (r) {
+                var tr = document.createElement('tr');
+                [r.period, r.date, r.output, r.input, r.credit, r.paid, r.carried].forEach(function (v) {
+                    var td = document.createElement('td'); td.textContent = v; tr.appendChild(td);
+                });
+                body.appendChild(tr);
+            });
+        });
+    </script>
+}

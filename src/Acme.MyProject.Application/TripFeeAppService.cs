@@ -20,19 +20,22 @@ namespace Acme.MyProject
         private readonly IRepository<DeliveryAgent, int> _agentRepository;
         private readonly IRepository<Carrier, int> _carrierRepository;
         private readonly FinanceRecorder _financeRecorder;
+        private readonly JournalPoster _journalPoster;
 
         public TripFeeAppService(
             IRepository<Order, int> orderRepository,
             IRepository<TripFeeSettlement, int> settlementRepository,
             IRepository<DeliveryAgent, int> agentRepository,
             IRepository<Carrier, int> carrierRepository,
-            FinanceRecorder financeRecorder)
+            FinanceRecorder financeRecorder,
+            JournalPoster journalPoster)
         {
             _orderRepository = orderRepository;
             _settlementRepository = settlementRepository;
             _agentRepository = agentRepository;
             _carrierRepository = carrierRepository;
             _financeRecorder = financeRecorder;
+            _journalPoster = journalPoster;
         }
 
         // everything earned before the end of that month and not paid yet
@@ -112,7 +115,7 @@ namespace Acme.MyProject
                 await _financeRecorder.RecordOutAsync(FinanceCategory.TripFee, amount,
                     $"Trip fees {month}/{year}, {g.Count()} trips, {(g.Key.IsAgent ? "delegate" : "carrier")} #{g.Key.Id}",
                     settlement.Id);
-
+                await _journalPoster.PostTripFeeSettledAsync(settlement);
                 result.Parties++;
                 result.Trips += g.Count();
                 result.Amount += amount;

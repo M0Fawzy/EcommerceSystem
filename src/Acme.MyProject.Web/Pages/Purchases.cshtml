@@ -13,7 +13,6 @@
         <i class="bi bi-plus"></i> New purchase
     </button>
 </div>
-<div id="purchaseAlert" class="mt-3"></div>
 
 <table class=" table table-striped">
     <thead>
@@ -23,10 +22,8 @@
 </table>
 <div id="purchasePager" class="pager"></div>
 
-<partial name="_ReceiptModal" />
-
 <div class="modal fade" id="purchaseModal" tabindex="-1">
-    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title">New purchase</h5>
@@ -50,18 +47,19 @@
                     </div>
                 </div>
 
+                <input id="pSearch" class="form-control mb-2" placeholder="Search products" />
                 <div id="pMessage" class="text-muted mb-2"></div>
                 <table class="table table-sm mb-3">
-                    <thead><tr><th>Product</th><th>Unit cost</th><th style="width:130px">Quantity</th></tr></thead>
+                    <thead><tr><th>Product</th><th>In stock</th><th style="width:160px">Unit price (with VAT)</th><th style="width:130px">Quantity</th></tr></thead>
                     <tbody id="pRows"></tbody>
                 </table>
 
                 <dl class="row mb-0">
-                    <dt class="col-sm-4">Subtotal</dt>
+                    <dt class="col-sm-4">Price without VAT</dt>
                     <dd class="col-sm-8" id="sSubtotal">0</dd>
                     <dt class="col-sm-4">VAT (@Acme.MyProject.FinanceConsts.VatPercent%)</dt>
                     <dd class="col-sm-8" id="sVat">0</dd>
-                    <dt class="col-sm-4">Total</dt>
+                    <dt class="col-sm-4">Total with VAT</dt>
                     <dd class="col-sm-8 fw-bold" id="sTotal">0</dd>
                     <dt class="col-sm-4">Paid now</dt>
                     <dd class="col-sm-8" id="sDown">0</dd>
@@ -78,6 +76,8 @@
     </div>
 </div>
 
+<partial name="_ReceiptModal" />
+
 <style>
     .table thead th {
         font-weight: bold;
@@ -88,81 +88,97 @@
     <script>
         var vatPercent = @Acme.MyProject.FinanceConsts.VatPercent;
         var maxQuantity = @Acme.MyProject.FinanceConsts.MaxQuantity;
-        var priceRows = [];     // { productId, name, unitCost, input }
+        var maxCost = @Acme.MyProject.FinanceConsts.MaxUnitCost;
+        var rows = [];      // { productId, name, tr, cost, qty }
 
         function token() {
             return document.querySelector('input[name="__RequestVerificationToken"]').value;
         }
 
-        // display only: the server recomputes everything with the same rounding rule
+        function num(input) { return parseInt(input.value) || 0; }
+
+        // display only: the server splits the VAT out of the typed price with the same rounding rule
+        function vatIn(gross) {
+            return Math.floor((gross * vatPercent + Math.floor((100 + vatPercent) / 2)) / (100 + vatPercent));
+        }
+
         function recalc() {
-            var subtotal = 0, vat = 0, any = false;
-            priceRows.forEach(function(r) {
-                var qty = parseInt(r.input.value) || 0;
-                if (qty > 0) {
-                    any = true;
-                    var net = r.unitCost * qty;
-                    subtotal += net;
-                    vat += Math.floor((r.unitCost * vatPercent + 50) / 100) * qty;
+            var net = 0, vat = 0, complete = false;
+            rows.forEach(function (r) {
+                var qty = num(r.qty), cost = num(r.cost);
+                if (qty > 0 && cost > 0) {
+                    complete = true;
+                    var unitVat = vatIn(cost);
+                    net += (cost - unitVat) * qty;
+                    vat += unitVat * qty;
                 }
             });
             var pct = Math.min(100, Math.max(0, parseInt(document.getElementById('pPercent').value) || 0));
-            var total = subtotal + vat;
+            var total = net + vat;
             var down = Math.floor((total * pct + 50) / 100);
-            document.getElementById('sSubtotal').textContent = subtotal;
+            document.getElementById('sSubtotal').textContent = net;
             document.getElementById('sVat').textContent = vat;
             document.getElementById('sTotal').textContent = total;
             document.getElementById('sDown').textContent = down;
             document.getElementById('sDebt').textContent = total - down;
-            document.getElementById('pSubmit').disabled = !any;
+            document.getElementById('pSubmit').disabled = !complete || !document.getElementById('pSupplier').value;
         }
 
-        function loadPrices() {
-            var supplierId = document.getElementById('pSupplier').value;
-            var rows = document.getElementById('pRows');
-            var msg = document.getElementById('pMessage');
-            rows.textContent = '';
-            priceRows = [];
-            document.getElementById('pError').textContent = '';
-            recalc();
-            if (!supplierId) { msg.textContent = ''; return; }
+        function input(max, handler) {
+            var i = document.createElement('input');
+            i.type = 'number'; i.min = '0'; i.max = max;
+            i.className = 'form-control form-control-sm';
+            i.addEventListener('input', handler);
+            return i;
+        }
 
+        function loadProducts() {
+            var body = document.getElementById('pRows');
+            var msg = document.getElementById('pMessage');
             msg.textContent = 'Loading...';
-            fetch('?handler=Prices&supplierId=' + supplierId)
+            fetch('?handler=Products')
                 .then(function(res) { if (!res.ok) throw new Error(); return res.json(); })
                 .then(function(items) {
-                    if (items.length === 0) {
-                        msg.textContent = 'This supplier has no prices yet';
-                        return;                                  // submit stays disabled: no rows, nothing to buy
-                    }
-                    msg.textContent = '';
+                    msg.textContent = items.length === 0 ? 'No products found' : '';
                     items.forEach(function(p) {
-                        var input = document.createElement('input');
-                        input.type = 'number'; input.min = '0'; input.max = maxQuantity; input.value = '0';
-                        input.className = 'form-control form-control-sm';
-                        input.addEventListener('input', recalc);
                         var tr = document.createElement('tr');
+                        tr.dataset.name = p.name.toLowerCase();
                         var name = document.createElement('td'); name.textContent = p.name;
-                        var cost = document.createElement('td'); cost.textContent = p.unitCost;
-                        var qty = document.createElement('td'); qty.appendChild(input);
-                        tr.appendChild(name); tr.appendChild(cost); tr.appendChild(qty);
-                        rows.appendChild(tr);
-                        priceRows.push({ productId: p.productId, name: p.name, unitCost: p.unitCost, input: input });
+                        var stock = document.createElement('td'); stock.textContent = p.stock;
+                        var cost = input(maxCost, recalc), qty = input(maxQuantity, recalc);
+                        var costTd = document.createElement('td'); costTd.appendChild(cost);
+                        var qtyTd = document.createElement('td'); qtyTd.appendChild(qty);
+                        tr.appendChild(name); tr.appendChild(stock); tr.appendChild(costTd); tr.appendChild(qtyTd);
+                        body.appendChild(tr);
+                        rows.push({ productId: p.productId, name: p.name, tr: tr, cost: cost, qty: qty });
                     });
                 })
-                .catch(function() { msg.textContent = 'Could not load the prices.'; });
+                .catch(function() { msg.textContent = 'Could not load the products.'; });
         }
 
-        document.getElementById('pSupplier').addEventListener('change', loadPrices);
+        // rows are only hidden, so typed values are still submitted
+        document.getElementById('pSearch').addEventListener('input', function() {
+            var q = this.value.trim().toLowerCase();
+            rows.forEach(function(r) { r.tr.hidden = q !== '' && r.tr.dataset.name.indexOf(q) === -1; });
+        });
+        document.getElementById('pSupplier').addEventListener('change', recalc);
         document.getElementById('pPercent').addEventListener('input', recalc);
 
         document.getElementById('pSubmit').addEventListener('click', function() {
             var btn = this;
-            var items = priceRows
-                .filter(function(r) { return (parseInt(r.input.value) || 0) > 0; })
-                .map(function(r) {
-                    return { productId: r.productId, quantity: parseInt(r.input.value), expectedUnitCost: r.unitCost };
-                });
+            var err = document.getElementById('pError');
+            err.textContent = '';
+
+            var items = [];
+            for (var i = 0; i < rows.length; i++) {
+                var qty = num(rows[i].qty), cost = num(rows[i].cost);
+                if (qty > 0 && cost <= 0) {
+                    err.textContent = 'Enter a unit cost for ' + rows[i].name;
+                    return;
+                }
+                if (qty > 0) items.push({ productId: rows[i].productId, quantity: qty, unitCost: cost });
+            }
+
             var body = {
                 supplierId: parseInt(document.getElementById('pSupplier').value),
                 warehouseId: parseInt(document.getElementById('pWarehouse').value),
@@ -177,8 +193,8 @@
                 body: JSON.stringify(body)
             }).then(function(res) {
                 if (res.ok) { location.reload(); return; }
-                return res.json().catch(function() { return {}; }).then(function(err) {
-                    document.getElementById('pError').textContent = err.message || 'Something went wrong.';
+                return res.json().catch(function() { return {}; }).then(function(e) {
+                    err.textContent = e.message || 'Something went wrong.';
                     btn.disabled = false;
                 });
             });
@@ -188,19 +204,15 @@
             url: '?handler=Data', tbody: 'purchaseRows', pager: 'purchasePager', colspan: 8, empty: 'No purchases yet',
             renderRow: function(p) {
                 var td = pagerUi.td;
-
-                    var receipt = pagerUi.el('td', null, pagerUi.el('button', {
-           type: 'button', class: 'btn btn-brand-outline btn-sm', text: '#' + p.id,
-        onclick: function () { showReceipt(p.id); }
-    }));
-
-                        var receipt = pagerUi.el('td', null, pagerUi.el('button', {
-            type: 'button', class: 'btn btn-brand-outline btn-sm', text: '#' + p.id,
-            onclick: function () { showReceipt(p.id); }
-        }));
-        return pagerUi.el('tr', null, receipt, td(p.date), td(p.supplier), td(p.warehouse),
-            td(p.subtotal), td(p.vat), td(p.total), td(p.downPayment));
+                var receipt = pagerUi.el('td', null, pagerUi.el('button', {
+                    type: 'button', class: 'btn btn-brand-outline btn-sm', text: '#' + p.id,
+                    onclick: function() { showReceipt(p.id); }
+                }));
+                return pagerUi.el('tr', null, receipt, td(p.date), td(p.supplier), td(p.warehouse),
+                    td(p.subtotal), td(p.vat), td(p.total), td(p.downPayment));
             }
         }).load(1);
+
+        loadProducts();
     </script>
 }

@@ -1,0 +1,159 @@
+﻿@page
+@model Acme.MyProject.Web.Pages.BudgetModel
+@using Microsoft.AspNetCore.Mvc.Localization
+@using Acme.MyProject.Localization
+@inject IHtmlLocalizer<MyProjectResource> L
+@{
+    ViewData["Title"] = "Budget";
+}
+@Html.AntiForgeryToken()
+<h1>@L["Menu:Budget"]</h1>
+<p class="text-muted">Planned amounts per month, without VAT. Revenue accounts are what you expect to earn, expense accounts what you expect to spend (cost of goods and sales returns included).</p>
+
+<div class="row g-2 mb-3">
+    <div class="col-md-2"><label>Year</label><input id="bYear" type="number" class="form-control" value="@Model.Year" /></div>
+    <div class="col-md-2 d-flex align-items-end"><button type="button" id="bLoad" class="btn btn-accent">Load</button></div>
+    <div class="col-md-2"><label>Last year plus %</label><input id="bPercent" type="number" class="form-control" value="10" /></div>
+    <div class="col-md-3 d-flex align-items-end gap-2">
+        <button type="button" id="bSuggest" class="btn btn-brand-outline">Fill from last year</button>
+        <button type="button" id="bSave" class="btn btn-brand">Save budget</button>
+    </div>
+</div>
+<div id="bMessage" class="text-muted mb-2"></div>
+
+<div style="overflow-x:auto">
+    <table class="table table-sm budget-grid">
+        <thead id="bHead"></thead>
+        <tbody id="bRows"></tbody>
+        <tfoot id="bFoot"></tfoot>
+    </table>
+</div>
+
+<style>
+    .budget-grid th, .budget-grid td {
+        white-space: nowrap;
+    }
+
+    .budget-grid input {
+        width: 90px;
+        direction: ltr;
+        text-align: right;
+    }
+
+    .budget-grid .num {
+        direction: ltr;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .budget-grid tfoot td {
+        font-weight: bold;
+        border-top: 2px solid #dfe3ea;
+    }
+</style>
+@section Scripts {
+    <script>
+        var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        var grid = [];          // { id, code, name, type, inputs: [12] , totalCell }
+
+        function token() {
+            return document.querySelector('input[name="__RequestVerificationToken"]').value;
+        }
+
+        function isRevenue(r) { return r.type === 'Revenue' && r.code !== '4200'; }
+
+        function num(input) { return parseInt(input.value) || 0; }
+
+        function totals() {
+            var profitCells = document.querySelectorAll('#bFoot td.profit');
+            for (var m = 0; m < 12; m++) {
+                var p = 0;
+                grid.forEach(function (r) { p += (isRevenue(r) ? 1 : -1) * num(r.inputs[m]); });
+                profitCells[m].textContent = p;
+            }
+            var all = 0;
+            grid.forEach(function (r) {
+                var t = 0;
+                r.inputs.forEach(function (i) { t += num(i); });
+                r.totalCell.textContent = t;
+                all += (isRevenue(r) ? 1 : -1) * t;
+            });
+            document.getElementById('bYearProfit').textContent = all;
+        }
+
+        function build(data) {
+            var head = document.getElementById('bHead');
+            var body = document.getElementById('bRows');
+            var foot = document.getElementById('bFoot');
+            head.textContent = ''; body.textContent = ''; foot.textContent = ''; grid = [];
+
+            var hr = document.createElement('tr');
+            ['Account'].concat(months, ['Total']).forEach(function (t) {
+                var th = document.createElement('th'); th.textContent = t; hr.appendChild(th);
+            });
+            head.appendChild(hr);
+
+            data.rows.forEach(function (r) {
+                var tr = document.createElement('tr');
+                var name = document.createElement('td'); name.textContent = r.name; tr.appendChild(name); r.inputs = [];
+                r.months.forEach(function (v) {
+                    var td = document.createElement('td');
+                    var i = document.createElement('input');
+                    i.type = 'number'; i.min = '0'; i.value = v; i.className = 'form-control form-control-sm';
+                    i.addEventListener('input', totals);
+                    td.appendChild(i); tr.appendChild(td); r.inputs.push(i);
+                });
+                r.totalCell = document.createElement('td'); r.totalCell.className = 'num'; tr.appendChild(r.totalCell);
+                body.appendChild(tr); grid.push(r);
+            });
+
+            var fr = document.createElement('tr');
+            var label = document.createElement('td'); label.textContent = 'Planned net profit'; fr.appendChild(label);
+            for (var m = 0; m < 12; m++) { var c = document.createElement('td'); c.className = 'num profit'; fr.appendChild(c); }
+            var yp = document.createElement('td'); yp.id = 'bYearProfit'; yp.className = 'num'; fr.appendChild(yp);
+            foot.appendChild(fr);
+            totals();
+        }
+
+        function load(url) {
+            var msg = document.getElementById('bMessage');
+            msg.textContent = 'Loading...';
+            return fetch(url)
+                .then(function (res) { return res.json().then(function (d) { if (!res.ok) throw new Error(d.message); return d; }); })
+                .then(function (d) {
+                    msg.textContent = d.rows.length === 0 ? 'No accounts yet: post the opening entry in Ledger Setup first.' : '';
+                    build(d);
+                })
+                .catch(function (e) { msg.textContent = e.message || 'Could not load'; });
+        }
+
+        function year() { return document.getElementById('bYear').value; }
+
+        document.getElementById('bLoad').addEventListener('click', function () { load('?handler=Grid&year=' + year()); });
+
+        document.getElementById('bSuggest').addEventListener('click', function () {
+            var pct = document.getElementById('bPercent').value || 0;
+            load('?handler=Suggest&year=' + year() + '&percent=' + pct).then(function () {
+                document.getElementById('bMessage').textContent = 'Filled from last year. Nothing is saved until you press Save budget.';
+            });
+        });
+
+        document.getElementById('bSave').addEventListener('click', function () {
+            var msg = document.getElementById('bMessage');
+            var body = {
+                year: parseInt(year()),
+                rows: grid.map(function (r) { return { accountId: r.id, months: r.inputs.map(num) }; })
+            };
+            fetch('?handler=Save', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': token() },
+                body: JSON.stringify(body)
+            }).then(function (res) {
+                if (res.ok) { msg.textContent = 'Budget saved.'; return; }
+                return res.json().catch(function () { return {}; }).then(function (e) { msg.textContent = e.message || 'Could not save'; });
+            });
+        });
+
+        load('?handler=Grid&year=' + year());
+    </script>
+}

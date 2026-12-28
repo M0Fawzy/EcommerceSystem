@@ -19,24 +19,24 @@ namespace Acme.MyProject
             _currentUser = currentUser;
         }
 
-        public Task RecordInAsync(FinanceCategory category, int amount, string? description, int? sourceId = null)
-            => AddAsync(CashDirection.In, category, amount, description, sourceId);
+        public Task<FinanceEntry?> RecordInAsync(FinanceCategory category, int amount, string? description, int? sourceId = null)
+    => AddAsync(CashDirection.In, category, amount, description, sourceId);
 
-        public Task RecordOutAsync(FinanceCategory category, int amount, string? description, int? sourceId = null)
+        public Task<FinanceEntry?> RecordOutAsync(FinanceCategory category, int amount, string? description, int? sourceId = null)
             => AddAsync(CashDirection.Out, category, amount, description, sourceId);
 
-        private async Task AddAsync(CashDirection direction, FinanceCategory category, int amount,
+        private async Task<FinanceEntry?> AddAsync(CashDirection direction, FinanceCategory category, int amount,
             string? description, int? sourceId)
         {
             if (amount <= 0)
             {
-                return;             // nothing moved, nothing to book
+                return null;
             }
             if (description != null && description.Length > FinanceConsts.MaxNoteLength)
             {
                 description = description.Substring(0, FinanceConsts.MaxNoteLength);
             }
-            await _repository.InsertAsync(new FinanceEntry
+            return await _repository.InsertAsync(new FinanceEntry
             {
                 Date = DateTime.Now,
                 Direction = direction,

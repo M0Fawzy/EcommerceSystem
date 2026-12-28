@@ -25,8 +25,10 @@ namespace Acme.MyProject
         private readonly IRepository<Carrier, int> _carrierRepository;
         private readonly IRepository<DeliveryAgent, int> _agentRepository;
         private readonly FinanceRecorder _financeRecorder;
+        private readonly JournalPoster _journalPoster;
 
-        public AdminOrderAppService(IRepository<Order, int> orderRepository, IRepository<Inventory, int> InventoryRepository, StockMovementRecorder stockMovementRecorder, WalletRecorder walletRecorder,IRepository<Carrier, int> carrierRepository, IRepository<DeliveryAgent, int> agentRepository, FinanceRecorder financeRecorder)
+
+        public AdminOrderAppService(IRepository<Order, int> orderRepository, IRepository<Inventory, int> InventoryRepository, StockMovementRecorder stockMovementRecorder, WalletRecorder walletRecorder,IRepository<Carrier, int> carrierRepository, IRepository<DeliveryAgent, int> agentRepository, FinanceRecorder financeRecorder, JournalPoster journalPoster)
         {
             _OrderRepository = orderRepository;
             _InventoryRepository = InventoryRepository;
@@ -35,6 +37,7 @@ namespace Acme.MyProject
             _carrierRepository = carrierRepository;
             _agentRepository = agentRepository;
             _financeRecorder = financeRecorder;
+            _journalPoster = journalPoster;
         }
 
 
@@ -146,6 +149,13 @@ namespace Acme.MyProject
                 await _financeRecorder.RecordInAsync(FinanceCategory.CarrierCash, paid,
                     $"Cash on delivery via carrier, order #{order.Id}", order.Id);
             }
+
+            if (carrierId != null)
+            {
+                await _journalPoster.PostTripFeeEarnedAsync(order.Id);      // every carrier order earns the fee
+            }
+            await _journalPoster.PostSaleAsync(order.Id);
+
         }
 
         public async Task RejectAsync(int id)
@@ -172,6 +182,7 @@ namespace Acme.MyProject
 
             order.OrderStatus = Order.Status.Rejected;
             await _OrderRepository.UpdateAsync(order, autoSave: true);
+            await _journalPoster.PostRejectedAsync(order.Id);
         }
     }
 }

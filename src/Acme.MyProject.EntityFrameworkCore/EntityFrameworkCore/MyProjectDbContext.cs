@@ -53,7 +53,6 @@ public class MyProjectDbContext :
     public DbSet<DeliveryAgent> DeliveryAgents { get; set; }
     public DbSet<AgentHandover> AgentHandovers { get; set; }
     public DbSet<Supplier> Suppliers { get; set; }
-    public DbSet<SupplierProduct> SupplierProducts { get; set; }
     public DbSet<Purchase> Purchases { get; set; }
     public DbSet<PurchaseLine> PurchaseLines { get; set; }
     public DbSet<SupplierPayment> SupplierPayments { get; set; }
@@ -61,6 +60,11 @@ public class MyProjectDbContext :
     public DbSet<CostConsumption> CostConsumptions { get; set; }
     public DbSet<FinanceEntry> FinanceEntries { get; set; }
     public DbSet<TripFeeSettlement> TripFeeSettlements { get; set; }
+    public DbSet<VatSettlement> VatSettlements { get; set; }
+    public DbSet<Account> Accounts { get; set; }
+    public DbSet<JournalEntry> JournalEntries { get; set; }
+    public DbSet<JournalLine> JournalLines { get; set; }
+    public DbSet<BudgetLine> BudgetLines { get; set; }
 
     /* Notice: We only implemented IIdentityDbContext and ITenantManagementDbContext
      * and replaced them for this DbContext. This allows you to perform JOIN
@@ -324,18 +328,12 @@ public class MyProjectDbContext :
 
         builder.Entity<Supplier>(entity =>
         {
-            entity.HasIndex(s => s.UserId).IsUnique();
-            entity.HasOne(s => s.User).WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Restrict);
+            entity.Property(s => s.Name).IsRequired().HasMaxLength(SupplierConsts.MaxNameLength);
+            entity.Property(s => s.Phone).HasMaxLength(SupplierConsts.MaxPhoneLength);
+            entity.Property(s => s.Address).HasMaxLength(SupplierConsts.MaxAddressLength);
         });
 
-        builder.Entity<SupplierProduct>(entity =>
-        {
-            entity.HasIndex(sp => new { sp.SupplierId, sp.ProductId }).IsUnique();
-            entity.HasOne(sp => sp.Supplier).WithMany(s => s.Products)
-                .HasForeignKey(sp => sp.SupplierId).OnDelete(DeleteBehavior.Restrict);
-            entity.HasOne(sp => sp.Product).WithMany()
-                .HasForeignKey(sp => sp.ProductId).OnDelete(DeleteBehavior.Cascade);   // a price list entry dies with its product
-        });
+
 
         builder.Entity<Purchase>(entity =>
         {
@@ -388,6 +386,40 @@ public class MyProjectDbContext :
             entity.HasIndex(s => new { s.Year, s.Month });
             entity.HasOne(s => s.DeliveryAgent).WithMany().HasForeignKey(s => s.DeliveryAgentId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(s => s.Carrier).WithMany().HasForeignKey(s => s.CarrierId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<VatSettlement>(entity => { entity.HasIndex(v => new { v.Year, v.Month }).IsUnique(); });
+
+        builder.Entity<Account>(entity =>
+        {
+            entity.Property(a => a.Code).IsRequired().HasMaxLength(10);
+            entity.Property(a => a.Name).IsRequired().HasMaxLength(100);
+            entity.HasIndex(a => a.Code).IsUnique();
+        });
+
+        builder.Entity<JournalEntry>(entity =>
+        {
+            entity.Property(e => e.Description).IsRequired().HasMaxLength(FinanceConsts.MaxNoteLength);
+            entity.HasIndex(e => e.Date);
+            // one entry per event: a double click or a retry can never book the same event twice
+            entity.HasIndex(e => new { e.Source, e.SourceId, e.Kind }).IsUnique().HasFilter("[SourceId] IS NOT NULL");
+        });
+
+        builder.Entity<JournalLine>(entity =>
+        {
+            entity.Property(l => l.PartyKey).HasMaxLength(50);
+            entity.HasIndex(l => l.AccountId);
+            entity.HasOne(l => l.JournalEntry).WithMany(e => e.Lines)
+                .HasForeignKey(l => l.JournalEntryId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(l => l.Account).WithMany()
+                .HasForeignKey(l => l.AccountId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+
+        builder.Entity<BudgetLine>(entity =>
+        {
+            entity.HasIndex(b => new { b.Year, b.Month, b.AccountId }).IsUnique();
+            entity.HasOne(b => b.Account).WithMany().HasForeignKey(b => b.AccountId).OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

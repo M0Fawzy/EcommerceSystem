@@ -66,8 +66,7 @@ namespace Acme.MyProject
                 case StatementPartyType.Supplier:
                     {
                         var q = await _supplierRepository.GetQueryableAsync();
-                        var rows = await q.OrderBy(s => s.User.UserName)
-                            .Select(s => new { s.Id, Name = s.User.Name ?? s.User.UserName }).ToListAsync();
+                        var rows = await q.OrderBy(s => s.Name).Select(s => new { s.Id, s.Name }).ToListAsync();
                         return rows.Select(r => new StatementPartyDto { Id = r.Id.ToString(), Name = r.Name }).ToList();
                     }
                 case StatementPartyType.Delegate:

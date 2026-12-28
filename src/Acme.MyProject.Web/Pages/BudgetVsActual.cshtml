@@ -1,0 +1,117 @@
+﻿@page
+@model Acme.MyProject.Web.Pages.BudgetVsActualModel
+@using Microsoft.AspNetCore.Mvc.Localization
+@using Acme.MyProject.Localization
+@inject IHtmlLocalizer<MyProjectResource> L
+@{
+    ViewData["Title"] = "Budget vs actual";
+}
+<h1>@L["Menu:BudgetVsActual"]</h1>
+<p class="text-muted">Variance = actual − planned. Green means better than planned: revenue above plan, or an expense below plan.</p>
+
+<form id="cForm" class="row g-2 my-3">
+    <div class="col-md-2"><label>Year</label><input id="cYear" type="number" class="form-control" value="@Model.Year" /></div>
+    <div class="col-md-2"><label>From month</label><input id="cFrom" type="number" min="1" max="12" class="form-control" value="1" /></div>
+    <div class="col-md-2"><label>To month</label><input id="cTo" type="number" min="1" max="12" class="form-control" value="@Model.Month" /></div>
+    <div class="col-md-3 d-flex align-items-end"><button class="btn btn-accent" type="submit">Show</button></div>
+</form>
+<div id="cMessage" class="text-danger"></div>
+
+<div class="row g-3 mb-3 text-center">
+    <div class="col-md-4"><div class="card p-2 metric-card"><small>Planned net profit</small><h5 id="cPlanned" dir="ltr">0</h5></div></div>
+    <div class="col-md-4"><div class="card p-2 metric-card"><small>Actual net profit</small><h5 id="cActual" dir="ltr">0</h5></div></div>
+    <div class="col-md-4"><div class="card p-2 metric-card"><small>Difference</small><h5 id="cDiff" dir="ltr">0</h5></div></div>
+</div>
+
+<table class=" table table-striped">
+    <thead><tr><th>Account</th><th>Planned</th><th>Actual</th><th>Variance</th><th>%</th><th>Result</th></tr></thead>
+    <tbody id="cRows"></tbody>
+</table>
+
+<div style="height:300px"><canvas id="cChart"></canvas></div>
+
+<style>
+    .table thead th {
+        font-weight: bold;
+    }
+
+    .good {
+        color: #1d7f74;
+        font-weight: bold;
+    }
+
+    .badx {
+        color: #c0453a;
+        font-weight: bold;
+    }
+
+    .metric-card {
+        border: 1px solid #e7e9ec;
+        border-radius: .5rem;
+        background: #fff;
+    }
+</style>
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <script>
+        var names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        var chart = null;
+
+        function cell(v, cls) {
+            var td = document.createElement('td');
+            td.textContent = v == null ? '' : v;
+            if (cls) td.className = cls;
+            return td;
+        }
+
+        function showComparison() {
+            var msg = document.getElementById('cMessage');
+            msg.textContent = '';
+            var p = new URLSearchParams({
+                year: document.getElementById('cYear').value,
+                fromMonth: document.getElementById('cFrom').value,
+                toMonth: document.getElementById('cTo').value
+            });
+            fetch('?handler=Data&' + p.toString())
+                .then(function (res) { return res.json().then(function (d) { if (!res.ok) throw new Error(d.message); return d; }); })
+                .then(function (c) {
+                    document.getElementById('cPlanned').textContent = c.plannedProfit;
+                    document.getElementById('cActual').textContent = c.actualProfit;
+                    document.getElementById('cDiff').textContent = c.actualProfit - c.plannedProfit;
+
+                    var body = document.getElementById('cRows');
+                    body.textContent = '';
+                    c.rows.forEach(function (r) {
+                        var tr = document.createElement('tr');
+                        tr.appendChild(cell(r.account));
+                        tr.appendChild(cell(r.planned));
+                        tr.appendChild(cell(r.actual));
+                        tr.appendChild(cell(r.variance));
+                        tr.appendChild(cell(r.percent == null ? '' : r.percent + '%'));
+                        tr.appendChild(cell(r.favorable ? 'Better than plan' : 'Worse than plan', r.favorable ? 'good' : 'badx'));
+                        body.appendChild(tr);
+                    });
+                    if (c.rows.length === 0) msg.textContent = 'No planned or actual amounts for this period. Enter a budget first.';
+
+                    // the table works without the chart: if the CDN is blocked, only the chart is skipped
+                    if (typeof Chart === 'undefined') return;
+                    if (chart) chart.destroy();
+                    chart = new Chart(document.getElementById('cChart'), {
+                        type: 'bar',
+                        data: {
+                            labels: c.months.map(function (m) { return names[m.month - 1]; }),
+                            datasets: [
+                                { label: 'Planned net profit', data: c.months.map(function (m) { return m.planned; }), backgroundColor: '#264653' },
+                                { label: 'Actual net profit', data: c.months.map(function (m) { return m.actual; }), backgroundColor: '#f4a261' }
+                            ]
+                        },
+                        options: { responsive: true, maintainAspectRatio: false }
+                    });
+                })
+                .catch(function (e) { msg.textContent = e.message || 'Could not load'; });
+        }
+
+        document.getElementById('cForm').addEventListener('submit', function (ev) { ev.preventDefault(); showComparison(); });
+        showComparison();
+    </script>
+}

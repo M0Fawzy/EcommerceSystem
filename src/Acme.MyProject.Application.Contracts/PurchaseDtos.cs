@@ -8,7 +8,7 @@ namespace Acme.MyProject
     {
         public int ProductId { get; set; }
         public int Quantity { get; set; }
-        public int ExpectedUnitCost { get; set; }       // the cost the admin saw on screen
+        public int UnitCost { get; set; }               // typed by the admin: what the supplier agreed, WITH VAT
     }
 
     public class CreatePurchaseDto
@@ -17,13 +17,6 @@ namespace Acme.MyProject
         public int WarehouseId { get; set; }
         public int DownPaymentPercent { get; set; }     // 0..100
         public List<PurchaseItemDto> Items { get; set; } = new();
-    }
-
-    public class SupplierPriceForPurchaseDto
-    {
-        public int ProductId { get; set; }
-        public string ProductName { get; set; } = "";
-        public int UnitCost { get; set; }
     }
 
     public class PurchaseDto : EntityDto<int>
@@ -37,6 +30,16 @@ namespace Acme.MyProject
         public int DownPaymentPercent { get; set; }
         public int DownPaymentAmount { get; set; }
     }
+
+    public class SupplierPurchaseLineDto
+    {
+        public string ProductName { get; set; } = "";
+        public int Quantity { get; set; }
+        public int UnitCost { get; set; }
+        public int Vat { get; set; }
+        public int LineTotal { get; set; }
+    }
+
     public class PurchaseDetailsDto : EntityDto<int>
     {
         public DateTime Date { get; set; }
