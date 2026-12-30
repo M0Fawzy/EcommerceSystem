@@ -25,8 +25,6 @@ Built with **ASP.NET Core**, **ABP Framework** (MVC / Razor Pages) and **Entity 
 - [Getting started](#getting-started)
 - [First-run checklist](#first-run-checklist)
 - [Known limitations](#known-limitations)
-- [Roadmap](#roadmap)
-- [Disclaimer](#disclaimer)
 
 ---
 
