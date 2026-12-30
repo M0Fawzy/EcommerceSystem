@@ -10,7 +10,6 @@
 @if (Model.Error != null) { <div class="alert alert-danger">@Model.Error</div> }
 
 <h1>@L["Menu:VatReturn"]</h1>
-<p class="text-muted">Output VAT (inside the prices customers paid, minus returns) minus input VAT (paid to suppliers). Settle a month only after it has ended, and settle months in order.</p>
 
 <form method="post" asp-page-handler="Settle" class="row g-2 mb-3">
     <div class="col-md-2"><label>Year</label>

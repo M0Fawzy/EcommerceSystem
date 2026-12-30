@@ -16,7 +16,6 @@
 }
 
 <h1>@L["Menu:LedgerSetup"]</h1>
-<p class="text-muted">The ledger starts from the balances the system holds today. Everything before this moment stays in the old screens only.</p>
 
 <div id="startedBox" class="alert alert-info d-none"></div>
 
@@ -37,7 +36,6 @@
             <input id="vatPayable" name="vatPayable" type="number" min="0" value="0" class="form-control" />
         </div>
     </div>
-    <p>Owner capital (assets minus liabilities): <strong id="capital">0</strong></p>
     <button type="submit" class="btn btn-brand" onclick="return confirm('Start the books with these balances? This can only be done once.')">Post opening entry</button>
 </form>
 
